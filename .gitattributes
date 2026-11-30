@@ -1,0 +1,3 @@
+# Agent skill helpers (e.g. Swift scripts) aren't part of the app: keep them out of
+# the repo's language stats, which CodeQL default setup uses to pick languages.
+.agents/** linguist-vendored

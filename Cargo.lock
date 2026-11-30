@@ -10011,7 +10011,7 @@ dependencies = [
 
 [[package]]
 name = "yuki"
-version = "0.21.1"
+version = "0.22.0"
 dependencies = [
  "base64",
  "chrono",

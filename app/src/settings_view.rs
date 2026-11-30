@@ -382,6 +382,12 @@ impl SettingsScreen {
                 Some(t!("in every workspace left as general.").into_owned()),
                 cx,
             ))
+            .child(field(
+                "proxy",
+                Input::new(&g.proxy).small(),
+                Some(t!("general only, no workspace setting · every send but localhost goes through it: http://, https:// or socks5://, user:pass@ if it asks · empty connects directly.").into_owned()),
+                cx,
+            ))
             .into_any_element()
     }
 

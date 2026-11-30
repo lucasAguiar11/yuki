@@ -1,7 +1,7 @@
 //! Settings → general: send settings for every workspace. Machine-local,
 //! under `global:` in `workspace-settings.yaml` (never in a workspace's git).
 //! A workspace's own value wins (user-agent, a DNS host) or adds to these
-//! (shell env names, accepting invalid certificates).
+//! (shell env names, accepting invalid certificates). The proxy is general only.
 
 use std::path::Path;
 
@@ -23,6 +23,9 @@ pub struct GlobalSettings {
     pub dns_overrides: Vec<DnsOverride>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub system_env_allowlist: Vec<String>,
+    /// `http://`, `https://` or `socks5://`, `user:pass@` optional; empty = direct.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub proxy: String,
 }
 
 impl GlobalSettings {
@@ -32,6 +35,21 @@ impl GlobalSettings {
             "" => yuki_core::DEFAULT_USER_AGENT,
             ua => ua,
         }
+    }
+
+    /// The proxy a send to `url` goes through: none when unset, or when a DNS
+    /// override names the host (the proxy would resolve it, not the override).
+    /// Loopback skips it in the executor.
+    pub fn proxy_for(&self, url: &str, dns: &[DnsOverride]) -> Option<String> {
+        let proxy = self.proxy.trim();
+        let host = yuki_http::url_host(url);
+        // Only lines the executor applies: enabled, with an IP address.
+        let overridden = dns.iter().any(|o| {
+            o.enabled
+                && o.address.trim().parse::<std::net::IpAddr>().is_ok()
+                && host.as_deref() == Some(&*o.hostname.trim().to_ascii_lowercase())
+        });
+        (!proxy.is_empty() && !overridden).then(|| proxy.to_string())
     }
 }
 
@@ -113,5 +131,40 @@ mod tests {
         super::super::set_system_env_allowlist("ws1", d, &["HOME".into(), "AWS".into()]).unwrap();
         assert_eq!(effective_allowlist("ws1", d), ["HOME", "AWS", "TOKEN"]);
         assert_eq!(effective_allowlist("ws2", d), ["TOKEN", "HOME"]);
+    }
+
+    #[test]
+    fn proxy_skips_hosts_a_dns_override_names() {
+        let g = |proxy: &str| GlobalSettings {
+            proxy: proxy.into(),
+            ..Default::default()
+        };
+        let dns = |host: &str, address: &str, enabled| DnsOverride {
+            id: "d".into(),
+            hostname: host.into(),
+            address: address.into(),
+            enabled,
+        };
+        let p = g(" http://proxy:3128 ");
+        assert_eq!(
+            p.proxy_for("https://api.x/a", &[]).as_deref(),
+            Some("http://proxy:3128")
+        );
+        let ip = "10.0.0.5";
+        assert_eq!(
+            p.proxy_for("api.local/a", &[dns("API.local", ip, true)]),
+            None
+        );
+        let off = [dns("api.local", ip, false)];
+        assert!(
+            p.proxy_for("api.local/a", &off).is_some(),
+            "a disabled line doesn't count"
+        );
+        let draft = [dns("api.local", "10.0.0.", true)];
+        assert!(
+            p.proxy_for("api.local/a", &draft).is_some(),
+            "nor one without an IP"
+        );
+        assert_eq!(g(" ").proxy_for("https://api.x", &[]), None);
     }
 }

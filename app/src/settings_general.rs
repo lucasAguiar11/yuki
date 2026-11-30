@@ -18,7 +18,8 @@ pub struct General {
     pub user_agent: Entity<InputState>,
     pub dns: Entity<TextareaState>,
     pub env: Entity<InputState>,
-    _subs: [Subscription; 3],
+    pub proxy: Entity<InputState>,
+    _subs: [Subscription; 4],
 }
 
 impl General {
@@ -40,6 +41,11 @@ impl General {
         let env = cx.new(|cx| {
             InputState::new(window, cx).default_value(saved.system_env_allowlist.join(", "))
         });
+        let proxy = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("http://proxy.corp:3128")
+                .default_value(saved.proxy.clone())
+        });
         let on_change =
             |this: &mut SettingsScreen, ev: &InputEvent, cx: &mut Context<SettingsScreen>| {
                 if matches!(ev, InputEvent::Change) {
@@ -50,6 +56,7 @@ impl General {
             cx.subscribe(&user_agent, move |this, _, ev, cx| on_change(this, ev, cx)),
             cx.subscribe(&dns, move |this, _, ev, cx| on_change(this, ev, cx)),
             cx.subscribe(&env, move |this, _, ev, cx| on_change(this, ev, cx)),
+            cx.subscribe(&proxy, move |this, _, ev, cx| on_change(this, ev, cx)),
         ];
         Self {
             skip_certs: saved.skip_certificate_check,
@@ -57,6 +64,7 @@ impl General {
             user_agent,
             dns,
             env,
+            proxy,
             _subs,
         }
     }
@@ -71,6 +79,7 @@ impl General {
             g.dns_overrides = draft::hosts_rows(&dns, &g.dns_overrides);
         }
         g.system_env_allowlist = parse_names(&self.env.read(cx).value());
+        g.proxy = self.proxy.read(cx).value().trim().to_string();
         g.skip_certificate_check = self.skip_certs;
         (g != self.saved).then_some(g)
     }

@@ -249,7 +249,8 @@ impl ApiBackend {
                 req.id = format!("{}#{i}", req.id);
                 let send = exec.send(&req, p.cookies.clone(), p.dns.clone());
                 let pem = p.client_cert.as_ref().map(|(pem, _)| pem.clone());
-                let r = HttpExecutor::with_tls(p.skip_certs, pem, send).await;
+                let r =
+                    HttpExecutor::with_transport(p.skip_certs, pem, p.proxy.clone(), send).await;
                 done.fetch_add(1, Ordering::Relaxed);
                 (i, started.elapsed().as_secs_f64() * 1000.0, r)
             });

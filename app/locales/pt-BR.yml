@@ -286,6 +286,7 @@
 "one host per line: 127.0.0.1 api.local · # disables. a workspace's line for the same host wins.": "um host por linha: 127.0.0.1 api.local · # desativa. a linha do workspace para o mesmo host vence."
 "variables from your shell every workspace can use as {{ NAME }}, on top of its own list.": "variáveis do seu shell que todo workspace pode usar como {{ NOME }}, além da lista dele."
 "in every workspace left as general.": "em todo workspace que segue o geral."
+"general only, no workspace setting · every send but localhost goes through it: http://, https:// or socks5://, user:pass@ if it asks · empty connects directly.": "só no geral, sem opção por workspace · todo envio, menos localhost, passa por ele: http://, https:// ou socks5://, usuario:senha@ se ele pedir · vazio conecta direto."
 "as general (accepts)": "como o geral (aceita)"
 "as general (verifies)": "como o geral (verifica)"
 "accept invalid": "aceitar inválidos"

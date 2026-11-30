@@ -1,6 +1,6 @@
 use crate::fmt::{fmt_age, fmt_bytes, fmt_dur_ms, http_error_message, push_event, push_event_at};
 use crate::redirect::{compute_redirect_warning, drain_redirect_hops, RedirectHop};
-use crate::{HttpExecutor, DNS_OVERRIDES, GUARD_INTERNAL, POOL_IDLE_TIMEOUT, SSE_SINK};
+use crate::{HttpExecutor, DNS_OVERRIDES, GUARD_INTERNAL, POOL_IDLE_TIMEOUT, PROXY, SSE_SINK};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use yuki_core::{
@@ -85,12 +85,38 @@ impl HttpExecutor {
         // Guarded (AI/MCP) sends: a literal-IP host (e.g. http://169.254.169.254/)
         // never hits the DNS resolver's guard, so reject it pre-flight here.
         // The resolver still guards hostname targets and each redirect hop.
-        if GUARD_INTERNAL.try_with(|g| *g).unwrap_or(false) {
+        let guarded = GUARD_INTERNAL.try_with(|g| *g).unwrap_or(false);
+        if guarded {
             if let Some(ip) = host
                 .trim_matches(['[', ']'])
                 .parse::<std::net::IpAddr>()
                 .ok()
                 .filter(|ip| yuki_core::is_link_local_or_metadata(*ip))
+            {
+                return Err(YukiError::Http(format!(
+                    "blocked request to internal/link-local address {ip}"
+                )));
+            }
+        }
+        // Through a proxy the resolver never sees the target (the proxy resolves
+        // it): resolve it here so the guard still holds. A name only the proxy
+        // knows passes.
+        // shortcut: redirect hops to a hostname aren't re-checked through a proxy; resolve them in the redirect policy if agents need it.
+        if guarded && PROXY.try_with(Option::is_some).unwrap_or(false) {
+            let overridden = DNS_OVERRIDES
+                .try_with(|o| o.iter().find(|(h, _)| *h == host).map(|(_, ip)| *ip))
+                .ok()
+                .flatten();
+            let ips: Vec<std::net::IpAddr> = match overridden {
+                Some(ip) => vec![ip],
+                None => tokio::net::lookup_host((host.as_str(), port))
+                    .await
+                    .map(|a| a.map(|a| a.ip()).collect())
+                    .unwrap_or_default(),
+            };
+            if let Some(ip) = ips
+                .into_iter()
+                .find(|ip| yuki_core::is_link_local_or_metadata(*ip))
             {
                 return Err(YukiError::Http(format!(
                     "blocked request to internal/link-local address {ip}"

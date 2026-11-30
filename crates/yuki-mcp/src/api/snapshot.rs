@@ -93,7 +93,7 @@ impl ApiBackend {
 
         // WorkspaceStore::get reads workspace.yaml from disk — offload it (rule 17).
         // The workspace's overrides first, then the general ones (first match wins).
-        // Certificate settings as a send's: replaying an mTLS API needs its cert.
+        // Certificate and proxy settings as a send's: replaying an mTLS API needs its cert.
         let workspaces = self.workspaces.clone();
         let ws_for_dns = ws_id.clone();
         let dir = self.app_data_dir.clone();
@@ -103,21 +103,24 @@ impl ApiBackend {
                 .get(&ws_for_dns)
                 .map(|w| w.dns_overrides)
                 .unwrap_or_default();
-            dns.extend(crate::resolve::global_settings(&dir).dns_overrides);
+            let global = crate::resolve::global_settings(&dir);
+            dns.extend(global.dns_overrides.iter().cloned());
+            let proxy = global.proxy_for(&url, &dns);
             let skip = crate::resolve::effective_skip_cert_check(&ws_for_dns, &dir);
             let pem = crate::resolve::client_cert_for(&ws_for_dns, &dir, &url)
                 .map_err(yuki_core::YukiError::Http)?
                 .map(|(pem, _)| pem);
-            Ok((dns, skip, pem))
+            Ok((dns, skip, pem, proxy))
         })
         .await;
-        let (dns_overrides, skip, pem) = match tls {
+        let (dns_overrides, skip, pem, proxy) = match tls {
             Ok(t) => t,
             Err(e) => return ToolResult::error(e.to_string()),
         };
         // Guarded like request.send: the target URL is data, not vetted by a human.
         let send = self.executor.send_guarded(&request, cookies, dns_overrides);
-        let response = match yuki_http::HttpExecutor::with_tls(skip, pem, send).await {
+        let send = yuki_http::HttpExecutor::with_transport(skip, pem, proxy, send);
+        let response = match send.await {
             Ok(r) => r,
             Err(e) => return ToolResult::error(redact::redact_error(&e.to_string())),
         };

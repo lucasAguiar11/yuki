@@ -49,8 +49,11 @@ pub(crate) const POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(90);
 /// completing send remove only its own handle, never a later send's.
 type CancelEntry = (u64, tokio::sync::oneshot::Sender<()>);
 
-/// (skip certificate check, client certificate PEM).
-type CertKey = (bool, Arc<Vec<u8>>);
+/// (skip certificate check, client certificate PEM, proxy URL).
+type ClientKey = (bool, Option<Arc<Vec<u8>>>, Option<String>);
+
+/// Always direct, proxy or not: a local server is never behind it.
+const NO_PROXY: &str = "localhost,127.0.0.0/8,::1";
 
 /// A URL's host as a send sees it (scheme added when missing), lowercase.
 pub fn url_host(url: &str) -> Option<String> {
@@ -84,6 +87,9 @@ tokio::task_local! {
     /// PEM certificate (chain) + private key presented when a server asks
     /// (mTLS); workspace setting.
     pub(crate) static CLIENT_CERT: Option<Arc<Vec<u8>>>;
+    /// `http://`, `https://` or `socks5://` URL every non-loopback send goes
+    /// through (settings → general).
+    pub(crate) static PROXY: Option<String>;
     /// Redirects this send may follow (`RequestSettings::redirect_limit`);
     /// 0 = the 3xx is the response.
     pub(crate) static REDIRECT_LIMIT: u32;
@@ -95,12 +101,12 @@ tokio::task_local! {
 pub struct HttpExecutor {
     pub(crate) client: reqwest::Client,
     /// Same as `client` minus certificate validation; picked per send under
-    /// `with_tls`. Its own pool, so a verified connection is never reused by a
+    /// `with_transport`. Its own pool, so a verified connection is never reused by a
     /// skipped send or vice versa.
     pub(crate) insecure_client: reqwest::Client,
-    /// One client per (skip, client certificate PEM), built on first use. A
-    /// connection's TLS identity is fixed, hence a pool per certificate.
-    pub(crate) cert_clients: Arc<Mutex<HashMap<CertKey, reqwest::Client>>>,
+    /// One client per (skip, client certificate, proxy), built on first use.
+    /// A connection's TLS identity and route are fixed, hence a pool each.
+    pub(crate) clients: Arc<Mutex<HashMap<ClientKey, reqwest::Client>>>,
     /// Last successful send per `(host, port)` — not bumped on failure, so a
     /// timeout doesn't refresh the connection-reuse heuristic.
     pub(crate) last_seen: Arc<Mutex<HashMap<(String, u16), Instant>>>,
@@ -116,9 +122,9 @@ pub struct HttpExecutor {
 impl HttpExecutor {
     pub fn new() -> Result<Self, YukiError> {
         Ok(Self {
-            client: build_client(false, None)?,
-            insecure_client: build_client(true, None)?,
-            cert_clients: Arc::new(Mutex::new(HashMap::new())),
+            client: build_client(false, None, None)?,
+            insecure_client: build_client(true, None, None)?,
+            clients: Arc::new(Mutex::new(HashMap::new())),
             last_seen: Arc::new(Mutex::new(HashMap::new())),
             in_flight: Arc::new(Mutex::new(HashMap::new())),
             send_seq: Arc::new(AtomicU64::new(0)),
@@ -126,35 +132,46 @@ impl HttpExecutor {
     }
 
     /// Runs `send` (any send of this executor) with certificate validation off
-    /// when `skip`, presenting `client_cert` (PEM) when a server asks for one.
-    /// NTLM ignores both: it has its own TLS connector.
-    pub async fn with_tls<F: Future>(
+    /// when `skip`, presenting `client_cert` (PEM) when a server asks for one,
+    /// through `proxy` when set. NTLM ignores all three: it has its own connector.
+    pub async fn with_transport<F: Future>(
         skip: bool,
         client_cert: Option<Arc<Vec<u8>>>,
+        proxy: Option<String>,
         send: F,
     ) -> F::Output {
         SKIP_CERT_CHECK
-            .scope(skip, CLIENT_CERT.scope(client_cert, send))
+            .scope(
+                skip,
+                CLIENT_CERT.scope(client_cert, PROXY.scope(proxy, send)),
+            )
             .await
     }
 
     /// The client for the current send.
     pub(crate) fn client(&self) -> Result<reqwest::Client, YukiError> {
         let skip = SKIP_CERT_CHECK.try_with(|s| *s).unwrap_or(false);
-        let Some(pem) = CLIENT_CERT.try_with(Clone::clone).ok().flatten() else {
+        let pem = CLIENT_CERT.try_with(Clone::clone).ok().flatten();
+        let proxy = PROXY.try_with(Clone::clone).ok().flatten();
+        if pem.is_none() && proxy.is_none() {
             return Ok(if skip {
                 &self.insecure_client
             } else {
                 &self.client
             }
             .clone());
-        };
-        let key = (skip, pem);
-        let mut clients = self.cert_clients.lock().unwrap_or_else(|e| e.into_inner());
+        }
+        let key = (skip, pem, proxy);
+        let mut clients = self.clients.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(c) = clients.get(&key) {
             return Ok(c.clone());
         }
-        let client = build_client(skip, Some(client_cert::identity(&key.1)?))?;
+        let identity = key
+            .1
+            .as_deref()
+            .map(|p| client_cert::identity(p))
+            .transpose()?;
+        let client = build_client(skip, identity, key.2.as_deref())?;
         clients.insert(key, client.clone());
         Ok(client)
     }
@@ -168,8 +185,9 @@ impl HttpExecutor {
 fn build_client(
     skip_cert_check: bool,
     identity: Option<(reqwest::Identity, bool)>,
+    proxy: Option<&str>,
 ) -> Result<reqwest::Client, YukiError> {
-    let builder = reqwest::Client::builder()
+    let mut builder = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::custom(|attempt| {
             let limit = REDIRECT_LIMIT
                 .try_with(|l| *l)
@@ -215,6 +233,12 @@ fn build_client(
         .dns_resolver(Arc::new(dns::TaskLocalResolver))
         .pool_idle_timeout(POOL_IDLE_TIMEOUT)
         .tls_danger_accept_invalid_certs(skip_cert_check);
+    if let Some(url) = proxy {
+        // The error would echo the URL, credentials included.
+        let proxy = reqwest::Proxy::all(url)
+            .map_err(|_| YukiError::Http("invalid proxy URL (settings → general)".into()))?;
+        builder = builder.proxy(proxy.no_proxy(reqwest::NoProxy::from_string(NO_PROXY)));
+    }
     match identity {
         Some((id, true)) => builder.tls_backend_native().identity(id),
         Some((id, false)) => builder.tls_backend_rustls().identity(id),
@@ -854,5 +878,57 @@ mod tests {
         assert_eq!(resp.captured_cookies.len(), 1);
         assert_eq!(resp.captured_cookies[0].name, "session");
         assert_eq!(resp.captured_cookies[0].value, "abc");
+    }
+
+    #[tokio::test]
+    async fn send_goes_through_the_proxy_with_its_credentials() {
+        let (port, rx) = spawn_capturing_server().await;
+        let ex = HttpExecutor::new().unwrap();
+        let req = bare_request("http://api.example.test/v1?x=1", "GET");
+        let proxy = Some(format!("http://u:p@127.0.0.1:{port}"));
+        let send = ex.send(&req, Vec::new(), Vec::new());
+        HttpExecutor::with_transport(false, None, proxy, send)
+            .await
+            .unwrap();
+
+        let got = String::from_utf8_lossy(&rx.await.unwrap()).to_lowercase();
+        assert!(
+            got.starts_with("get http://api.example.test/v1?x=1 "),
+            "not sent to the proxy: {got}"
+        );
+        assert!(got.contains("proxy-authorization: basic dtpw"), "{got}");
+    }
+
+    #[tokio::test]
+    async fn loopback_skips_the_proxy() {
+        let port = spawn_server(ok_response("direct")).await;
+        let ex = HttpExecutor::new().unwrap();
+        let req = bare_request(&format!("http://127.0.0.1:{port}/"), "GET");
+        // Nothing listens on the proxy: only a direct send answers.
+        let proxy = Some("http://127.0.0.1:9".to_string());
+        let send = ex.send(&req, Vec::new(), Vec::new());
+        let resp = HttpExecutor::with_transport(false, None, proxy, send)
+            .await
+            .unwrap();
+        assert_eq!(resp.status, 200);
+    }
+
+    #[tokio::test]
+    async fn guarded_send_through_a_proxy_still_blocks_metadata_hosts() {
+        let ex = HttpExecutor::new().unwrap();
+        let req = bare_request("http://meta.test/latest/meta-data/", "GET");
+        let dns = vec![DnsOverride {
+            id: "d".into(),
+            enabled: true,
+            hostname: "meta.test".into(),
+            address: "169.254.169.254".into(),
+        }];
+        // The proxy would resolve the host, so the executor's resolver never would.
+        let proxy = Some("http://127.0.0.1:9".to_string());
+        let send = ex.send_guarded(&req, Vec::new(), dns);
+        let err = HttpExecutor::with_transport(false, None, proxy, send)
+            .await
+            .expect_err("a metadata host must be refused before the proxy");
+        assert!(err.to_string().contains("internal/link-local"), "{err}");
     }
 }

@@ -61,6 +61,8 @@ Tudo fica em `~/Library/Application Support/dev.yuki` (troque com `YUKI_DATA_DIR
 
 Geral também define como os workspaces abrem: **nesta janela** ou **numa nova janela** (⌘O e a lista da tela inicial; ⌘⇧O e ⌘-clique fazem o outro). Agentes enviando via MCP seguem as mesmas regras.
 
+**Proxy.** Configurações → geral → **proxy** manda todo request por um proxy HTTP, HTTPS ou SOCKS5 (`http://proxy.corp:3128`, `socks5://127.0.0.1:1080`; `usuario:senha@` antes do host se ele pedir login). `localhost`, `127.x` e hosts com uma linha em **dns** vão direto. Vazio conecta direto. A aba **log** do request mostra por qual proxy o envio passou. Fica só nesta máquina, nunca vai para o git; NTLM, WebSocket, gRPC, o "obter token" do OAuth e o atualizador ainda não usam.
+
 **Certificados de cliente (mTLS).** Configurações → workspace → **certificados de cliente**: **+ adicionar certificado** escolhe um certificado PEM; **escolher** na coluna **chave** da linha escolhe a chave dele (deixe como está se o arquivo tem os dois), e o **host** da linha diz para qual servidor ele vale (`dce.fazenda.pr.gov.br`). Um envio usa a linha do seu host, senão a que ficou sem host; o certificado é apresentado quando o servidor pede, e a aba **log** do request mostra qual foi. Chaves PKCS#8 (`BEGIN PRIVATE KEY`) também funcionam com servidores que pedem no meio da conexão (IIS, APIs de governo). Fica só nesta máquina, nunca vai para o git. NTLM, WebSocket e gRPC ainda não usam.
 
 ## Variáveis e funções

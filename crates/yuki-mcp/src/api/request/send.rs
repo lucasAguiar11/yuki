@@ -221,6 +221,7 @@ pub(super) struct Prepared {
     pub skip_certs: bool,
     /// Presented when the server asks for a client certificate.
     pub client_cert: Option<resolve::ClientPem>,
+    pub proxy: Option<String>,
 }
 
 impl ApiBackend {
@@ -487,7 +488,8 @@ impl ApiBackend {
             .get(ws_id)
             .map(|w| w.dns_overrides)
             .unwrap_or_default();
-        dns.extend(global.dns_overrides);
+        dns.extend(global.dns_overrides.iter().cloned());
+        let proxy = global.proxy_for(&req.url, &dns);
         let skip_certs = crate::resolve::effective_skip_cert_check(ws_id, &self.app_data_dir);
         let client_cert = crate::resolve::client_cert_for(ws_id, &self.app_data_dir, &req.url)?;
         Ok(Prepared {
@@ -499,6 +501,7 @@ impl ApiBackend {
             dns,
             skip_certs,
             client_cert,
+            proxy,
         })
     }
 
@@ -520,6 +523,7 @@ impl ApiBackend {
             dns: dns_overrides,
             skip_certs,
             client_cert,
+            proxy,
         } = self.prepare(&ws_id, &req_id, env_id, pick, agent).await?;
 
         eprintln!(
@@ -542,7 +546,8 @@ impl ApiBackend {
             }
         };
         let pem = client_cert.as_ref().map(|(pem, _)| pem.clone());
-        let result = yuki_http::HttpExecutor::with_tls(skip_certs, pem, send).await;
+        let via = proxy.as_deref().map(proxy_label);
+        let result = yuki_http::HttpExecutor::with_transport(skip_certs, pem, proxy, send).await;
         let mut resp = match result {
             Ok(r) => r,
             Err(YukiError::Cancelled) => return Err("Request cancelled".into()),
@@ -567,6 +572,10 @@ impl ApiBackend {
         if skip_certs && https {
             let text = "certificate not verified (accept invalid certificates is on)";
             resp.events.insert(0, event("tls", text.into()));
+        }
+        if let Some(via) = via {
+            resp.events
+                .insert(0, event("proxy", format!("via proxy {via}")));
         }
         eprintln!(
             "[send] response {} in {:.0}ms (total wall {:.0}ms)",
@@ -623,6 +632,14 @@ impl ApiBackend {
         }
         Ok(resp)
     }
+}
+
+/// `scheme://host:port`: the log never shows the proxy's credentials.
+fn proxy_label(proxy: &str) -> String {
+    let (scheme, rest) = proxy.split_once("://").unwrap_or(("http", proxy));
+    let authority = rest.split('/').next().unwrap_or_default();
+    let host = authority.rsplit('@').next().unwrap_or_default();
+    format!("{scheme}://{host}")
 }
 
 /// The blocking half of resolution: env + folder vars, inherited headers and

@@ -69,6 +69,8 @@ mod search;
 mod selection;
 #[path = "base/state.rs"]
 mod state;
+#[path = "editor/templates.rs"]
+mod templates; // yuki
 mod textarea;
 #[path = "base/touch.rs"]
 mod touch;

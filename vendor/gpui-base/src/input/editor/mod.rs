@@ -163,7 +163,17 @@ impl InputModeKind for EditorMode {
         let Some(highlighter) = highlighter.as_mut() else {
             return;
         };
-        highlighter.update(Some(edit), text, folding, window, cx);
+        // yuki: templates masked for the parser (`templates.rs`); always
+        // widened, since the edit may have removed the last one.
+        let edit = super::templates::widen(edit, text);
+        let masked = super::templates::mask(text);
+        highlighter.update(
+            Some(edit),
+            masked.as_ref().unwrap_or(text),
+            folding,
+            window,
+            cx,
+        );
     }
 
     fn drive_highlighter_batch(
@@ -177,7 +187,18 @@ impl InputModeKind for EditorMode {
         let Some(highlighter) = highlighter.as_mut() else {
             return;
         };
-        highlighter.update_batch(edits, folding, window, cx);
+        // yuki: templates masked for the parser (`templates.rs`).
+        let edits: Vec<_> = edits
+            .iter()
+            .map(|(edit, text)| {
+                let edit = super::templates::widen(*edit, text);
+                (
+                    edit,
+                    super::templates::mask(text).unwrap_or_else(|| text.clone()),
+                )
+            })
+            .collect();
+        highlighter.update_batch(&edits, folding, window, cx);
     }
 
     fn register_actions(

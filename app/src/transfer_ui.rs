@@ -12,9 +12,7 @@ pub(crate) fn on_actions(el: Div, cx: &mut Context<Yuki>) -> Div {
     el.on_action(
         cx.listener(|this, _: &ImportCollection, window, cx| this.import_collection(window, cx)),
     )
-    .on_action(
-        cx.listener(|this, _: &ExportWorkspace, window, cx| this.export_workspace(window, cx)),
-    )
+    .on_action(cx.listener(|this, _: &ExportWorkspace, window, cx| this.export(None, window, cx)))
     .on_action(cx.listener(|this, _: &CloseTransfer, window, cx| this.close_transfer(window, cx)))
 }
 
@@ -75,12 +73,23 @@ impl Yuki {
         .detach();
     }
 
-    fn export_workspace(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// The export screen for the open workspace, `folder` pre-checked.
+    pub(crate) fn export(
+        &mut self,
+        folder: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(ws) = self.ws.clone() else {
             return;
         };
+        let folders = self
+            .data
+            .as_ref()
+            .map(|d| d.folders.clone())
+            .unwrap_or_default();
         let backend = self.backend.clone();
-        let screen = cx.new(|cx| ExportScreen::new(backend, ws, cx));
+        let screen = cx.new(|cx| ExportScreen::new(backend, ws, folders, folder, cx));
         let focus = screen.read(cx).focus.clone();
         let sub = cx.subscribe_in(&screen, window, Self::on_transfer);
         self.show_transfer(screen.into(), focus, sub, window, cx);

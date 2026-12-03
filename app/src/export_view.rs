@@ -1,6 +1,7 @@
-//! "Export" screen: format, whether secrets go along, then a save dialog.
+//! "Export" screen: which folders (none = the whole workspace), format,
+//! whether secrets go along, then a save dialog.
 
-use std::{path::PathBuf, sync::Arc};
+use std::{collections::HashSet, path::PathBuf, sync::Arc};
 
 use gpui_kit::component::{
     button::{Button, ButtonVariants as _},
@@ -8,7 +9,7 @@ use gpui_kit::component::{
     h_flex, v_flex, ActiveTheme as _, Disableable as _, Sizable as _,
 };
 use gpui_kit::{prelude::FluentBuilder as _, *};
-use yuki_core::Workspace;
+use yuki_core::{ApiFolder, Workspace};
 
 use crate::{
     backend::Backend,
@@ -20,6 +21,9 @@ use crate::{
 pub struct ExportScreen {
     backend: Arc<Backend>,
     ws: Workspace,
+    pub(crate) folders: Vec<ApiFolder>,
+    /// Folders to export; a checked folder takes its whole subtree.
+    pub(crate) checked: HashSet<String>,
     format: ExportFormat,
     secrets: bool,
     pub focus: FocusHandle,
@@ -30,10 +34,18 @@ pub struct ExportScreen {
 impl EventEmitter<TransferEvent> for ExportScreen {}
 
 impl ExportScreen {
-    pub fn new(backend: Arc<Backend>, ws: Workspace, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        backend: Arc<Backend>,
+        ws: Workspace,
+        folders: Vec<ApiFolder>,
+        checked: Option<String>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         Self {
             backend,
             ws,
+            folders,
+            checked: checked.into_iter().collect(),
             format: ExportFormat::Postman,
             secrets: false,
             focus: cx.focus_handle(),
@@ -49,11 +61,18 @@ impl ExportScreen {
         let dir = dirs::download_dir()
             .or_else(dirs::home_dir)
             .unwrap_or_else(|| PathBuf::from("."));
-        let path =
-            cx.prompt_for_new_path(&dir, Some(&transfer::file_name(&self.ws.name, self.format)));
-        let (backend, ws_id, format, secrets) = (
+        let name = match self.picked().as_slice() {
+            [one] => &one.name,
+            _ => &self.ws.name,
+        };
+        let path = cx.prompt_for_new_path(&dir, Some(&transfer::file_name(name, self.format)));
+        let (backend, ws_id, folders, format, secrets) = (
             self.backend.clone(),
             self.ws.id.clone(),
+            self.picked()
+                .into_iter()
+                .map(|f| f.id.clone())
+                .collect::<Vec<_>>(),
             self.format,
             self.secrets,
         );
@@ -67,7 +86,7 @@ impl ExportScreen {
             });
             let task = cx.background_spawn(async move {
                 let out = backend
-                    .export(&ws_id, format, secrets)
+                    .export(&ws_id, &folders, format, secrets)
                     .map_err(|e| e.to_string())?;
                 transfer::write_export(&path, &out)?;
                 Ok::<_, String>((path, out.warnings))
@@ -128,6 +147,8 @@ impl Render for ExportScreen {
         } else {
             t!("secret values are written empty.")
         };
+        let mut folder_rows = vec![];
+        self.rows(None, 0, &mut folder_rows, cx);
         v_flex()
             .size_full()
             .key_context("Transfer")
@@ -166,6 +187,21 @@ impl Render for ExportScreen {
                     .px_4()
                     .py_3()
                     .gap_4()
+                    .when(!folder_rows.is_empty(), |s| {
+                        s.child(field(
+                            t!("folders").into_owned(),
+                            div()
+                                .id("exp-folders")
+                                .max_h(px(240.))
+                                .overflow_y_scroll()
+                                .child(v_flex().children(folder_rows)),
+                            Some(
+                                t!("none checked exports the whole workspace; a folder takes its subfolders.")
+                                    .into_owned(),
+                            ),
+                            cx,
+                        ))
+                    })
                     .child(field(
                         t!("file format").into_owned(),
                         h_flex().gap_2().children(formats),

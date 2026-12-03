@@ -168,22 +168,24 @@ impl Backend {
         })
     }
 
-    /// The whole workspace, secrets opened, in `format`; `secrets: false`
-    /// writes every secret value empty.
+    /// The whole workspace — or, when `folders` isn't empty, just those
+    /// subtrees (ancestors kept for what they inherit) — secrets opened, in
+    /// `format`; `secrets: false` writes every secret value empty.
     pub fn export(
         &self,
         ws_id: &str,
+        folders: &[String],
         format: ExportFormat,
         secrets: bool,
     ) -> Result<Exported, YukiError> {
         let api = &self.api;
         let mut workspace = api.workspaces.get(ws_id)?;
-        let mut folders = api.requests.list_folders(ws_id)?;
+        let mut all_folders = api.requests.list_folders(ws_id)?;
         let mut ws = api.ws.list(ws_id)?;
         let mut grpc = api.grpc.list(ws_id)?;
         if let Some(key) = secrets::key(api, ws_id)? {
             workspace.auth = secrets::open(std::mem::take(&mut workspace.auth), &key);
-            for f in &mut folders {
+            for f in &mut all_folders {
                 f.auth = secrets::open(std::mem::take(&mut f.auth), &key);
                 secrets::open_vars(&mut f.variables, &key);
             }
@@ -198,18 +200,26 @@ impl Backend {
             requests: self.load(ws_id)?.requests,
             environments: self.environments(ws_id)?,
             workspace,
-            folders,
+            folders: all_folders,
             ws,
             grpc,
         };
         if !secrets {
             bundle.strip_secrets();
         }
+        let picked: Vec<&str> = folders.iter().map(String::as_str).collect();
+        if !bundle.filter_to_folders(&picked) {
+            return Err(YukiError::NotFound(picked.join(", ")));
+        }
+        let roots: Vec<_> = folders
+            .iter()
+            .map(|f| (ws_id.to_string(), f.clone()))
+            .collect();
         let bundles = [bundle];
         let out = match format {
             ExportFormat::Voleeo => yuki_export::to_voleeo(&bundles)?,
             ExportFormat::Yaak => yuki_export::to_yaak(&bundles)?,
-            ExportFormat::Postman => yuki_export::to_postman(&bundles)?,
+            ExportFormat::Postman => yuki_export::to_postman_with_roots(&bundles, &roots)?,
             ExportFormat::Insomnia => yuki_export::to_insomnia(&bundles)?,
         };
         let siblings = match format {

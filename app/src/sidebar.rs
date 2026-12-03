@@ -393,11 +393,14 @@ fn menu(
     }
     let Some(id) = id.cloned() else { return m };
     if folder {
-        let f = id.clone();
+        let (f, x) = (id.clone(), id.clone());
         m = m
             .separator()
             .item(item(this, "focus on this folder", move |y, _, cx| {
                 y.set_focus_folder(Some(f.to_string()), cx)
+            }))
+            .item(item(this, "export folder…", move |y, w, cx| {
+                y.export(Some(x.to_string()), w, cx)
             }))
             .separator();
     }

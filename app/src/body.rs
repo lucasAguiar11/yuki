@@ -166,8 +166,15 @@ impl RequestEditor {
     pub(crate) fn render_body(&self, cx: &mut Context<Self>) -> AnyElement {
         let b = &self.body;
         let kind = b.kind(cx);
+        let counters = self.counters();
         for s in [&b.text, &b.graphql_vars] {
-            var_view::pin_chips(s, self.vars.clone(), self.refs.clone(), cx);
+            var_view::pin_chips(
+                s,
+                self.vars.clone(),
+                self.refs.clone(),
+                counters.clone(),
+                cx,
+            );
         }
         let editor = |s: &Entity<EditorState>| Editor::new(s).appearance(false).h_full();
         let content = match kind {

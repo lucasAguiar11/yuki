@@ -5,6 +5,7 @@
 //! `grpc` does the gRPC equivalent; `text` holds the pure URL/encoding
 //! helpers. Unknown function tokens pass through verbatim.
 
+pub mod counter;
 pub mod funcs;
 mod global;
 mod grpc;

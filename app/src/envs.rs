@@ -196,4 +196,19 @@ impl Yuki {
             screen.read(cx).flush_blocking(cx);
         }
     }
+
+    /// The open environments screen catches up with the disk (see `EnvScreen::reload`).
+    pub(crate) fn reload_env_screen(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some((screen, _)), Some(ws)) = (&self.env_screen, self.ws.as_ref()) else {
+            return;
+        };
+        let (screen, ws, backend) = (screen.downgrade(), ws.id.clone(), self.backend.clone());
+        let task = cx.background_spawn(async move { backend.environments(&ws) });
+        cx.spawn_in(window, async move |_, cx| {
+            if let Ok(envs) = task.await {
+                _ = screen.update_in(cx, |s, window, cx| s.reload(envs, window, cx));
+            }
+        })
+        .detach();
+    }
 }

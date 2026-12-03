@@ -120,6 +120,10 @@ pub struct RequestSettings {
     /// services reject it); the editor keeps it indented.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub compact_xml: bool,
+    /// Variables bumped by one before each send (`001` → `002`), where they
+    /// are defined: the first request of a scenario starts a new run.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub increment: Vec<String>,
 }
 
 impl RequestSettings {
@@ -147,6 +151,7 @@ impl Default for RequestSettings {
             follow_redirects: true,
             max_redirects: None,
             compact_xml: false,
+            increment: vec![],
         }
     }
 }

@@ -191,6 +191,7 @@ impl Yuki {
                         return;
                     }
                     this.set_envs(&data.environments, None, window, cx);
+                    this.reload_env_screen(window, cx);
                     this.data = Some(data);
                     this.reload_clean_tabs(window, cx);
                     this.refresh_rows();

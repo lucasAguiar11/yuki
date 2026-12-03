@@ -18,6 +18,7 @@ mod client_cert;
 mod clip_curl;
 mod complete;
 mod complete_view;
+mod counters_view;
 mod csv;
 mod curl;
 mod document;

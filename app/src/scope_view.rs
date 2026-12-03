@@ -94,7 +94,13 @@ impl AuthHost for ScopeView {
         self.update_completion(input, cx);
     }
     fn decorate(&self, input: Input) -> Input {
-        var_view::chips(input, self.resolved.clone(), self.refs.clone(), vec![])
+        var_view::chips(
+            input,
+            self.resolved.clone(),
+            self.refs.clone(),
+            vec![],
+            None,
+        )
     }
 }
 

@@ -11,7 +11,7 @@ use gpui_kit::component::{
     v_flex, ActiveTheme as _,
 };
 use gpui_kit::{prelude::FluentBuilder as _, *};
-use yuki_mcp::resolve::response_args;
+use yuki_mcp::resolve::{is_identifier, response_args};
 
 use crate::{
     editor::RequestEditor,
@@ -26,15 +26,25 @@ pub struct GoToOrigin(pub Origin);
 
 type Params = Vec<(String, Entity<InputState>)>;
 
+/// A request's counters for its chips: which variables it bumps before each
+/// send, and the editor whose right-click menu toggles them. `None` where
+/// chips don't belong to a request (folder tab).
+#[derive(Clone)]
+pub struct Counters {
+    pub names: Rc<[String]>,
+    pub editor: WeakEntity<RequestEditor>,
+}
+
 /// Draws each chip; `⌘` held turns the ones that lead somewhere into links.
 fn renderer(
     vars: Rc<Vars>,
     refs: Rc<Refs>,
     params: Params,
+    counters: Option<Counters>,
 ) -> impl Fn(&InlineTokenContext, &mut Window, &mut App) -> AnyElement + 'static {
     move |ctx, window, cx| {
         let cmd = window.modifiers().platform;
-        chip(ctx, &vars, &refs, &params, cmd, cx).into_any_element()
+        chip(ctx, &vars, &refs, &params, counters.as_ref(), cmd, cx).into_any_element()
     }
 }
 
@@ -51,19 +61,31 @@ fn on_click(vars: Rc<Vars>) -> impl Fn(&InlineTokenClickEvent, &mut Window, &mut
 }
 
 /// Template/path-param chips on `input`.
-pub fn chips(input: Input, vars: Rc<Vars>, refs: Rc<Refs>, params: Params) -> Input {
+pub fn chips(
+    input: Input,
+    vars: Rc<Vars>,
+    refs: Rc<Refs>,
+    params: Params,
+    counters: Option<Counters>,
+) -> Input {
     let click = on_click(vars.clone());
     input
-        .token(renderer(vars, refs, params))
+        .token(renderer(vars, refs, params, counters))
         .on_token_click(click)
 }
 
 /// The same chips in a code editor. Its `Editor` control has no token
 /// builder, so they're pinned on the state (patched gpui-base); called on
 /// every render so they read the current variables.
-pub fn pin_chips(editor: &Entity<EditorState>, vars: Rc<Vars>, refs: Rc<Refs>, cx: &mut App) {
+pub fn pin_chips(
+    editor: &Entity<EditorState>,
+    vars: Rc<Vars>,
+    refs: Rc<Refs>,
+    counters: Option<Counters>,
+    cx: &mut App,
+) {
     let click = Rc::new(on_click(vars.clone()));
-    let draw = Rc::new(renderer(vars, refs, vec![]));
+    let draw = Rc::new(renderer(vars, refs, vec![], counters));
     editor.update(cx, |s, _| s.pin_token_presentation(draw, Some(click)));
 }
 
@@ -256,6 +278,7 @@ fn chip(
     vars: &Rc<Vars>,
     refs: &Rc<Refs>,
     params: &[(String, Entity<InputState>)],
+    counters: Option<&Counters>,
     cmd: bool,
     cx: &App,
 ) -> impl IntoElement {
@@ -266,23 +289,49 @@ fn chip(
     let kind = vars::kind(&expr, vars);
     let link = cmd && vars::origin(&expr, vars).is_some();
     let title = title(ctx, refs);
+    let counted = counters.is_some_and(|c| c.names.iter().any(|n| *n == *expr));
+    // Right-click menu: variables of a request only.
+    let editor = counters
+        .filter(|_| is_identifier(&expr))
+        .map(|c| c.editor.clone());
+    let menu = editor.is_some();
+    let color = kind_color(kind, cx);
     let (vars, refs) = (vars.clone(), refs.clone());
-    shell(
-        ctx,
-        kind_color(kind, cx),
-        kind == Kind::Missing,
-        link,
-        title.clone(),
-        cx,
-    )
-    // A tooltip, not app state: re-rendering the input on hover would reset
-    // its token hover tracking.
-    .tooltip(move |window, cx| {
-        let c = describe(&expr, kind, &vars, &refs);
-        let title = title.clone();
-        Tooltip::element(move |_, cx| card(&title, &c, kind, cx)).build(window, cx)
-    })
-    .into_any_element()
+    let name = expr.to_string();
+    shell(ctx, color, kind == Kind::Missing, link, title.clone(), cx)
+        // A corner dot, not a glyph in the label: the chip's width is
+        // measured from its label, so the mark must not take room.
+        .when(counted, |s| {
+            s.relative().child(
+                div()
+                    .absolute()
+                    .top(px(-3.))
+                    .right(px(-3.))
+                    .size(px(6.))
+                    .rounded_full()
+                    .bg(color),
+            )
+        })
+        // On the chip itself, ahead of the input's own edit menu.
+        .when_some(editor, |s, editor| {
+            s.on_mouse_down(MouseButton::Right, move |ev, window, cx| {
+                cx.stop_propagation();
+                let (name, at) = (name.clone(), ev.position);
+                _ = editor.update(cx, |e, cx| e.open_chip_menu(name, at, window, cx));
+            })
+        })
+        // A tooltip, not app state: re-rendering the input on hover would reset
+        // its token hover tracking.
+        .tooltip(move |window, cx| {
+            let mut c = describe(&expr, kind, &vars, &refs);
+            if menu {
+                let menu = t!("right-click for +1 on send").into_owned();
+                c.hint = Some(c.hint.map_or(menu.clone(), |h| format!("{menu} · {h}")));
+            }
+            let title = title.clone();
+            Tooltip::element(move |_, cx| card(&title, &c, kind, counted, cx)).build(window, cx)
+        })
+        .into_any_element()
 }
 
 /// `:name` chip; the tooltip shows the value it gets from the params tab,
@@ -381,8 +430,9 @@ fn shell(
         .child(label)
 }
 
-/// Title and origin, the value (or why there is none), a note, the ⌘ hint.
-fn card(title: &SharedString, c: &Card, kind: Kind, cx: &App) -> impl IntoElement {
+/// Title and origin, the value (or why there is none), a note, whether the
+/// request bumps it, the click hints.
+fn card(title: &SharedString, c: &Card, kind: Kind, counted: bool, cx: &App) -> impl IntoElement {
     let theme = cx.theme();
     let (muted, faint) = (theme.muted_foreground, ui::faint(cx));
     let value = match &c.value {
@@ -410,6 +460,13 @@ fn card(title: &SharedString, c: &Card, kind: Kind, cx: &App) -> impl IntoElemen
         )
         .child(value)
         .children(c.note.clone().map(|n| div().text_color(muted).child(n)))
+        .when(counted, |d| {
+            d.child(
+                div()
+                    .text_color(theme.blue)
+                    .child(t!("↑ +1 before each send of this request").into_owned()),
+            )
+        })
         .children(
             c.hint
                 .clone()

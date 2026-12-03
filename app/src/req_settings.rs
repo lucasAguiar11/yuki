@@ -25,6 +25,8 @@ pub struct ReqSettings {
     follow: bool,
     compact_xml: bool,
     max: Entity<InputState>,
+    /// Variables bumped before each send; toggled from their chips (`counters_view.rs`).
+    pub(crate) counters: Vec<String>,
     total: Entity<InputState>,
     parallel: Entity<InputState>,
     run: Option<Run>,
@@ -85,6 +87,7 @@ impl ReqSettings {
             follow: s.follow_redirects,
             compact_xml: s.compact_xml,
             max,
+            counters: s.increment.clone(),
             total,
             parallel,
             run: None,
@@ -100,6 +103,7 @@ impl ReqSettings {
             follow_redirects: self.follow,
             max_redirects: parse(&self.max, cx).unwrap_or(saved.max_redirects),
             compact_xml: self.compact_xml,
+            increment: self.counters.clone(),
         }
     }
 

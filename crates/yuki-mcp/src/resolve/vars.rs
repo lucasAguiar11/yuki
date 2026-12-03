@@ -70,7 +70,10 @@ pub fn load_env_vars_from(
 }
 
 /// root→nearest, cycle-safe. Mirrors TS `ancestorChainRootFirst`.
-fn ancestor_chain_root_first(start: Option<&str>, folders: &[ApiFolder]) -> Vec<ApiFolder> {
+pub(super) fn ancestor_chain_root_first(
+    start: Option<&str>,
+    folders: &[ApiFolder],
+) -> Vec<ApiFolder> {
     let mut chain = Vec::new();
     let mut seen = HashSet::new();
     let mut current = start.map(str::to_string);

@@ -399,7 +399,7 @@ impl ApiBackend {
                 .map_err(|e| e.to_string())?;
             // As edited (templates kept, variation applied): what "restore" brings back.
             let edited = req.clone();
-            let envs = environments.list(&ws_id2).unwrap_or_default();
+            let mut envs = environments.list(&ws_id2).unwrap_or_default();
 
             // Require an explicit env when personal ones exist: defaulting to
             // globals would leave their {{ VAR }} tokens unresolved.
@@ -420,6 +420,18 @@ impl ApiBackend {
                     ));
                 }
             }
+
+            // Before resolving: this send already reads the new value.
+            resolve::counter::bump(
+                &req.settings.increment,
+                req.folder_id.as_deref(),
+                env_id.as_deref(),
+                &mut envs,
+                &requests,
+                &environments,
+                &ws_id2,
+            )
+            .map_err(|e| e.to_string())?;
 
             let (vars, var_key, stored_auth) = resolve_request(
                 &requests,

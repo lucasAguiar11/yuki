@@ -142,6 +142,18 @@ impl EnvScreen {
         self.show(ix, window, cx);
     }
 
+    /// `envs` re-read from disk (a counter bumped, an agent's edit). Ignored
+    /// while the rows hold unsaved edits: their save wins, like a dirty tab.
+    pub fn reload(&mut self, envs: Vec<Environment>, window: &mut Window, cx: &mut Context<Self>) {
+        if self.envs.is_empty() || self.saving || self.draft(cx) != *self.current() {
+            return;
+        }
+        let id = self.current().id.clone();
+        self.envs = envs;
+        let ix = self.envs.iter().position(|e| e.id == id).unwrap_or(0);
+        self.show(ix, window, cx);
+    }
+
     /// Load env `ix` into the rows. No save: when the rows don't belong to the
     /// current env (opening, after a delete) saving would wipe its variables.
     fn show(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {

@@ -142,6 +142,14 @@ pub struct RequestEditor {
     /// The variation name box (`variation.rs`), when open.
     pub(crate) naming: Option<crate::variation::Naming>,
     pub(crate) settings: ReqSettings,
+    /// A chip's menu (`counters_view.rs`): where it opens, the menu, its dismissal.
+    pub(crate) chip_menu: Option<(
+        Point<Pixels>,
+        Entity<gpui_kit::component::menu::PopupMenu>,
+        Subscription,
+    )>,
+    /// For chips, whose right-click menu lives here (`var_view::Counters`).
+    pub(crate) me: WeakEntity<Self>,
     _subs: Vec<Subscription>,
 }
 
@@ -317,6 +325,8 @@ impl RequestEditor {
             saving: false,
             naming: None,
             settings,
+            chip_menu: None,
+            me: cx.entity().downgrade(),
             _subs,
         };
         this.sync_path_params(window, cx);
@@ -510,8 +520,13 @@ impl RequestEditor {
         cx: &mut Context<Self>,
     ) {
         self.past = None;
+        // The engine bumped variables on disk: envs, folders and chips reload.
+        let counted = (!req.settings.increment.is_empty()).then(|| req.workspace_id.clone());
         let notes = self.notes_saved.clone();
         self.mark_saved(req, notes, cx);
+        if let Some(ws) = counted {
+            crate::windows::reload(ws, cx);
+        }
         let resp_id = result.as_ref().map(|r| r.response_id.clone()).ok();
         self.sent = None;
         self.show_response(result, window, cx);

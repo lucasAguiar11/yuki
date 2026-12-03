@@ -157,6 +157,7 @@ impl Render for RequestEditor {
             })
             .child(div().flex_1().min_h_0().child(body))
             .children(popup)
+            .children(self.render_chip_menu())
     }
 }
 
@@ -279,6 +280,7 @@ impl RequestEditor {
                 .on_click(cx.listener(|this, _, _, cx| this.load_diff(cx)))
         });
         let variation = self.render_variation(cx);
+        let counters = self.render_counter_badges(cx);
         let theme = cx.theme();
         let dot = || div().text_color(theme.muted_foreground).child("·");
         h_flex()
@@ -305,6 +307,7 @@ impl RequestEditor {
             .child(settings)
             .when_some(diff, |s, d| s.child(dot()).child(d))
             .child(div().flex_1())
+            .children(counters)
             .child(
                 div()
                     .id("toggle-editor")
@@ -340,6 +343,12 @@ impl RequestEditor {
 
     pub(crate) fn chips(&self, input: Input) -> Input {
         let refs = self.refs.clone();
-        var_view::chips(input, self.vars.clone(), refs, self.params.entries())
+        var_view::chips(
+            input,
+            self.vars.clone(),
+            refs,
+            self.params.entries(),
+            self.counters(),
+        )
     }
 }

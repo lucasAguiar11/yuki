@@ -38,6 +38,9 @@ pub struct Prefs {
     /// wherever each one is (the data dir by default).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workspaces_dir: Option<PathBuf>,
+    /// The version the last launch from `Yuki.app` ran (`update::note_version`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_version: Option<String>,
 }
 
 impl Global for Prefs {}
@@ -120,6 +123,7 @@ impl Prefs {
             response_beside: prefs.response_beside,
             open_in_new_window: prefs.open_in_new_window,
             workspaces_dir: prefs.workspaces_dir.take(),
+            last_version: prefs.last_version.take(),
             ..Prefs::default()
         };
         let prefs = prefs.clone();

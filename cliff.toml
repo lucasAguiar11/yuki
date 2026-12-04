@@ -1,5 +1,6 @@
 # git-cliff config — computes the next semver (--bumped-version) and renders
-# GitHub release notes. No CHANGELOG.md is kept; GitHub Releases are the changelog.
+# the GitHub release notes and CHANGELOG.md (embedded in the app's release
+# notes dialog; release.yml regenerates it on each release).
 
 [bump]
 initial_tag = "v0.2.0"
@@ -20,9 +21,12 @@ commit_parsers = [
 ]
 
 [changelog]
+# Keep each release's trailing blank line: CHANGELOG.md needs it between them.
+trim = false
 body = """
+### {{ version | default(value="unreleased") }}
 {% for group, commits in commits | group_by(attribute="group") %}
-## {{ group | striptags | trim }}
+##### {{ group | striptags | trim }}
 {% for commit in commits %}
 - {% if commit.breaking %}**BREAKING:** {% endif %}{{ commit.message | upper_first }}
 {%- endfor %}

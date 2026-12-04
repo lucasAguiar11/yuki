@@ -101,6 +101,11 @@ impl SettingsScreen {
             t!("report a bug").into_owned(),
             |window, cx| window.dispatch_action(Box::new(ReportBug), cx),
         );
+        let changelog = link(
+            "about-changelog",
+            t!("release notes").into_owned(),
+            crate::changelog::open_all,
+        );
         v_flex()
             .gap_4()
             .child(field(
@@ -114,6 +119,12 @@ impl SettingsScreen {
                 cx,
             ))
             .child(field(t!("updates").into_owned(), updates, None, cx))
+            .child(field(
+                t!("changelog").into_owned(),
+                changelog,
+                Some(t!("every release's notes, newest first.").into_owned()),
+                cx,
+            ))
             .child(field(
                 t!("data").into_owned(),
                 backend::data_dir().display().to_string(),

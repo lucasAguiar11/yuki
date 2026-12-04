@@ -41,12 +41,20 @@ jobs:
             exit 0
           fi
           git cliff --unreleased --tag "$next" --strip all -o notes.md
+          # The whole history for the app's release notes dialog; build embeds
+          # it, publish commits it with the bump.
+          git cliff --tag "$next" -o CHANGELOG.md
           # A failed earlier run leaves its draft behind; the tag can't exist yet.
           gh release delete "$next" --yes 2>/dev/null || true
           id=$(gh api "repos/$GITHUB_REPOSITORY/releases" \
             -f tag_name="$next" -f name="Yuki $next" -F draft=true -F body=@notes.md --jq .id)
           echo "version=$next" >> "$GITHUB_OUTPUT"
           echo "release_id=$id" >> "$GITHUB_OUTPUT"
+      - if: steps.next.outputs.version != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: changelog
+          path: CHANGELOG.md
 
   build:
     needs: draft
@@ -66,6 +74,9 @@ jobs:
 
       # Only for CARGO_PKG_VERSION; the publish job commits the same bump.
       - run: sed -i '' "s/^version = \".*\"/version = \"${VERSION#v}\"/" app/Cargo.toml
+      - uses: actions/download-artifact@v4
+        with:
+          name: changelog
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -118,6 +129,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: changelog
 
       # The exact tree that was built. If main moved meanwhile the push is
       # rejected (non-fast-forward): rerun.

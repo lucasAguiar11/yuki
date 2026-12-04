@@ -1,7 +1,8 @@
 //! Self-update from GitHub releases. A build running from `Yuki.app` asks for
 //! the latest release on launch and every few hours; settings → about checks by hand. A newer
 //! release shows as a status-line chip; installing swaps the bundle in place
-//! and relaunches.
+//! and relaunches. The first launch after an update notes the version it
+//! replaced, for the `what's new` chip (`changelog.rs`).
 
 use std::{
     fs,
@@ -14,7 +15,8 @@ use std::{
 use gpui_kit::*;
 
 use crate::{
-    backend::Backend, settings::Section, workspace::Yuki, CheckUpdates, InstallUpdate, OpenAbout,
+    backend::Backend, prefs::Prefs, settings::Section, workspace::Yuki, CheckUpdates,
+    InstallUpdate, OpenAbout,
 };
 
 const RELEASES: &str = "https://github.com/lucasAguiar11/yuki/releases";
@@ -32,6 +34,9 @@ pub struct Updater {
     /// Newer than this build, from the last check.
     pub release: Option<Release>,
     pub state: State,
+    /// This launch is the first since an update from this version: offer
+    /// what changed since.
+    pub updated_from: Option<String>,
 }
 
 impl Global for Updater {}
@@ -169,11 +174,29 @@ pub(crate) fn watch(backend: Arc<Backend>, cx: &mut App) {
     if bundle().is_none() {
         return;
     }
+    note_version(cx);
     cx.spawn(async move |cx| loop {
         cx.update(|cx| check(&backend, cx));
         cx.background_executor().timer(RECHECK).await;
     })
     .detach();
+}
+
+/// Remember this version; note the previous one when the last launch ran an
+/// older one (none = fresh install, nothing to announce).
+fn note_version(cx: &mut App) {
+    let current = env!("CARGO_PKG_VERSION");
+    let prefs = cx.global_mut::<Prefs>();
+    let last = prefs.last_version.replace(current.to_owned());
+    if last.as_deref() == Some(current) {
+        return;
+    }
+    let prefs = prefs.clone();
+    cx.background_spawn(async move { _ = prefs.save() })
+        .detach();
+    if last.as_deref().is_some_and(|l| newer(current, l)) {
+        cx.default_global::<Updater>().updated_from = last;
+    }
 }
 
 pub(crate) fn check(backend: &Backend, cx: &mut App) {

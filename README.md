@@ -6,7 +6,7 @@
 
 A native, keyboard-first API console for macOS, written in Rust on GPUI: an open-source Postman alternative. One document per request (`GET ▸ url`), monospace wherever there's data, color only where it means something. Website: [lucasaguiar11.github.io/yuki](https://lucasaguiar11.github.io/yuki/).
 
-Download `Yuki-macos-aarch64.dmg` (Apple Silicon) or `Yuki-macos-x86_64.dmg` (Intel) from the [latest release](https://github.com/lucasAguiar11/yuki/releases/latest) and drag Yuki to Applications (it updates itself afterwards), or run it from source.
+Download `Yuki-macos-aarch64.dmg` (Apple Silicon) or `Yuki-macos-x86_64.dmg` (Intel) from the [latest release](https://github.com/lucasAguiar11/yuki/releases/latest) and drag Yuki to Applications (it updates itself afterwards: a `✓ vX · what's new` chip in the status line shows what changed, and settings → about → changelog has every release's notes), or run it from source.
 
 **First launch.** Yuki isn't signed with an Apple Developer certificate or notarized yet, so macOS refuses to open it the first time ("Apple could not verify…"). Allow it once by hand: try to open it, then System Settings → Privacy & Security → **Open Anyway**. Or from a terminal:
 

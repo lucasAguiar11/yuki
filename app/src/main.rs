@@ -13,6 +13,7 @@ mod binary;
 mod body;
 mod capture;
 mod capture_view;
+mod changelog;
 mod chrome;
 mod client_cert;
 mod clip_curl;

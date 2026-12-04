@@ -243,6 +243,18 @@ pub fn status_line(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
             .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
             .on_click(|_, window, cx| window.dispatch_action(Box::new(InstallUpdate), cx))
     });
+    // `✓ v0.9.0 · what's new` — first launch after an update; click opens the
+    // notes. Left of `↑`: dismissing it must not slide `↑` under the cursor.
+    let updated = updater.updated_from.is_some().then(|| {
+        let fg = theme.foreground;
+        div()
+            .id("updated-chip")
+            .cursor_pointer()
+            .text_color(theme.green)
+            .hover(move |s| s.text_color(fg))
+            .child(t!("✓ v%{v} · what's new", v = env!("CARGO_PKG_VERSION")).into_owned())
+            .on_click(|_, window, cx| crate::changelog::open_whats_new(window, cx))
+    });
     // Response below / beside the request: the current one lit, the other
     // switches. Only while a request is open — it's that view's layout.
     let beside = cx.global::<crate::prefs::Prefs>().response_beside;
@@ -319,6 +331,7 @@ pub fn status_line(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
         .children(layouts)
         .children(git)
         .child(mcp)
+        .children(updated)
         .children(release)
 }
 

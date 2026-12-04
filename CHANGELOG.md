@@ -1,3 +1,10 @@
+### v0.25.0
+
+##### Features
+
+- Receive webhooks on a local and public url
+- Show release notes after an update and in about
+
 ### v0.24.0
 
 ##### Features

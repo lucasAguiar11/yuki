@@ -16,6 +16,7 @@ serde_json = { workspace = true }
 serde_yaml = { workspace = true }
 chrono = { workspace = true }
 yuki-oauth = { path = "../crates/yuki-oauth" }
+yuki-inbox = { path = "../crates/yuki-inbox" }
 yuki-auth = { path = "../crates/yuki-auth" }
 yuki-git = { path = "../crates/yuki-git" }
 yuki-import = { path = "../crates/yuki-import" }

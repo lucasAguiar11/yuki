@@ -34,7 +34,7 @@ type Draft = (
     Option<Vec<resolve::ClientCert>>,
 );
 
-const AUTOSAVE_DELAY: Duration = Duration::from_millis(400);
+pub(crate) const AUTOSAVE_DELAY: Duration = Duration::from_millis(400);
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Section {
@@ -291,6 +291,9 @@ impl SettingsScreen {
 
     /// Write now if anything changed (one write at a time).
     pub fn flush(&mut self, cx: &mut Context<Self>) {
+        if self.general.take_pending_save() {
+            self.save_prefs(cx.global::<Prefs>().clone(), cx);
+        }
         let draft = self.draft(cx);
         if self.saving || !self.dirty(&draft) {
             return;
@@ -333,6 +336,7 @@ impl SettingsScreen {
 
     /// Synchronous write for quit, where a background save would die with the app.
     pub fn flush_blocking(&self, cx: &App) {
+        self.general.flush_blocking(cx);
         let draft = self.draft(cx);
         if self.dirty(&draft) {
             if let Err(e) = self.backend.save_ws_settings(&draft) {

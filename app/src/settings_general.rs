@@ -8,7 +8,8 @@ use yuki_mcp::resolve::GlobalSettings;
 
 use crate::{
     draft,
-    settings::{parse_names, SettingsScreen},
+    prefs::Prefs,
+    settings::{parse_names, SettingsScreen, AUTOSAVE_DELAY},
 };
 
 pub struct General {
@@ -19,7 +20,13 @@ pub struct General {
     pub dns: Entity<TextareaState>,
     pub env: Entity<InputState>,
     pub proxy: Entity<InputState>,
-    _subs: [Subscription; 4],
+    /// The inbox tunnel's text fields (`inbox_tunnel.rs`), app prefs.
+    pub tunnel: Entity<InputState>,
+    pub ngrok_domain: Entity<InputState>,
+    /// `ngrok` on the login shell's PATH; `None` while looking.
+    pub ngrok: Option<bool>,
+    tunnel_save: Option<Task<()>>,
+    _subs: [Subscription; 6],
 }
 
 impl General {
@@ -52,12 +59,53 @@ impl General {
                     this.changed(cx);
                 }
             };
+        let tunnel_prefs = cx.global::<Prefs>().tunnel.clone();
+        let tunnel = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(yuki_inbox::DEFAULT_TUNNEL)
+                .default_value(tunnel_prefs.command.clone())
+        });
+        let ngrok_domain = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("your-name.ngrok-free.app")
+                .default_value(tunnel_prefs.ngrok_domain)
+        });
+        // Pref edits apply at once (the next ▸ public url reads them) and are
+        // written 400 ms after the last keystroke.
+        let edit = |set: fn(&mut Prefs, String)| {
+            move |this: &mut SettingsScreen,
+                  input: Entity<InputState>,
+                  ev: &InputEvent,
+                  cx: &mut Context<SettingsScreen>| {
+                if matches!(ev, InputEvent::Change) {
+                    let value = input.read(cx).value().trim().to_string();
+                    set(cx.global_mut::<Prefs>(), value);
+                    this.general.tunnel_save = Some(cx.spawn(async move |this, cx| {
+                        cx.background_executor().timer(AUTOSAVE_DELAY).await;
+                        _ = this.update(cx, |s, cx| s.save_prefs(cx.global::<Prefs>().clone(), cx));
+                    }));
+                }
+            }
+        };
         let _subs = [
             cx.subscribe(&user_agent, move |this, _, ev, cx| on_change(this, ev, cx)),
             cx.subscribe(&dns, move |this, _, ev, cx| on_change(this, ev, cx)),
             cx.subscribe(&env, move |this, _, ev, cx| on_change(this, ev, cx)),
             cx.subscribe(&proxy, move |this, _, ev, cx| on_change(this, ev, cx)),
+            cx.subscribe(&tunnel, edit(|p, v| p.tunnel.command = v)),
+            cx.subscribe(&ngrok_domain, edit(|p, v| p.tunnel.ngrok_domain = v)),
         ];
+        let check = cx.background_spawn(async {
+            yuki_inbox::installed("ngrok", &crate::inbox_tunnel::shell_path())
+        });
+        cx.spawn(async move |this, cx| {
+            let found = check.await;
+            _ = this.update(cx, |s, cx| {
+                s.general.ngrok = Some(found);
+                cx.notify();
+            });
+        })
+        .detach();
         Self {
             skip_certs: saved.skip_certificate_check,
             saved,
@@ -65,8 +113,27 @@ impl General {
             dns,
             env,
             proxy,
+            tunnel,
+            ngrok_domain,
+            ngrok: None,
+            tunnel_save: None,
             _subs,
         }
+    }
+
+    /// Quit: a tunnel edit still waiting on its save.
+    pub fn flush_blocking(&self, cx: &App) {
+        if self.tunnel_save.is_some() {
+            if let Err(e) = cx.global::<Prefs>().save() {
+                eprintln!("[yuki] failed to save settings: {e}");
+            }
+        }
+    }
+
+    /// Closing the screen: a tunnel edit still on its timer is due now, else
+    /// dropping the screen cancels the timer and the edit never reaches disk.
+    pub fn take_pending_save(&mut self) -> bool {
+        self.tunnel_save.take().is_some()
     }
 
     /// As edited, when it differs from what's stored. Untouched DNS text keeps

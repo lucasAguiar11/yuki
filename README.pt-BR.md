@@ -39,6 +39,7 @@ cargo build --release -p yuki
 | ⌘⌥E | ambientes e variáveis |
 | ⌘⇧G | painel do git |
 | ⌘⇧T | ferramentas: base64, JWT, URL, hashes, timestamps, QR code, senha, UUID |
+| ⌘⇧I | inbox de webhooks |
 | ⌘, | configurações: geral (todos os workspaces), workspace, aparência |
 | ⌘B | mostrar/ocultar a barra lateral |
 | ⌘W / ⌃⇥ / ⌃⇧⇥ | fechar / próxima / aba anterior |
@@ -94,6 +95,18 @@ Sem variável: em qualquer campo de template — inclusive o auth de uma pasta o
 ⌘⇧P → **Importar coleção…** (ou ⌘O → **+ importar coleção…**) lê um bundle do Voleeo, Yaak, Postman (v2.0/2.1), Insomnia (v4 JSON ou v5 YAML), OpenAPI/Swagger ou Bruno: escolha na árvore o que entra, num workspace novo ou numa pasta de qualquer workspace existente. Auth e headers definidos na coleção ou numa pasta são copiados para cada request. **Exportar workspace…** grava o workspace aberto como Voleeo, Yaak, Postman (ambientes em arquivos ao lado) ou Insomnia v4; marque **pastas** para exportar só elas (com suas subpastas; as pastas acima delas vão junto pelo auth, headers e variáveis que repassam), ou clique com o botão direito numa pasta → **exportar pasta…**. Valores secretos saem vazios, a não ser que você marque **incluir segredos**.
 
 Um comando `curl …` colado na barra de URL (o **Copy as cURL** do DevTools, a documentação de uma API) vira o request aberto: método, URL e query, headers, body e basic auth. Copie um em qualquer lugar e volte ao Yuki: **▸ importar cURL** aparece na barra de status e o transforma num request novo com um clique (✕ dispensa).
+
+## Inbox de webhooks
+
+⌘⇧I (ou o ícone de webhook na barra de status) → **▸ ouvir** abre uma porta nesta máquina (`http://127.0.0.1:PORTA`, clique copia) e lista cada request que chega, o mais novo primeiro: método, caminho e hora. Escolha um para ver o body (com cores, JSON indentado) ou os headers (selecione e ⌘C); **cURL** copia como comando, **salvar** vira um request no workspace e **▸ reenviar** manda de novo — mesmo método, caminho, headers e body — para a base de **reenviar a** (o seu servidor local, por exemplo). Todo request recebe a **resposta**: `200` com body vazio, a não ser que você mude; `{{body.campo}}` e `{{query.nome}}` no body da resposta pegam esse valor do request, para provedores que pedem um challenge de volta (`{{query.hub.challenge}}` na Meta, `{{body.challenge}}` no Slack). **▸ url pública** roda um túnel e mostra o endereço `https://` para o provedor chamar; configurações → geral → **túnel do inbox** escolhe qual:
+
+| Túnel | Precisa de | Endereço |
+|---|---|---|
+| **localhost.run** (padrão) | nada: o `ssh` que vem no macOS, sem conta | muda a cada vez e de tempos em tempos; o plano grátis é desacelerado |
+| **ngrok** | `brew install ngrok`, depois `ngrok config add-authtoken <token>` uma vez (as configurações dizem se ele foi encontrado) | fixo com o seu domínio grátis em dashboard.ngrok.com → Domains; um novo a cada vez se ficar vazio |
+| **comando** | o que ele rodar, com `{port}` sendo a porta local (`cloudflared tunnel --url http://127.0.0.1:{port}`) | o primeiro endereço `https://` sem caminho que ele imprime |
+
+Os payloads passam pelo servidor do provedor do túnel. Bodies ficam até 1 MB e os últimos 200 requests, só em memória. Fechar o painel continua ouvindo (um ponto verde no ícone de webhook); **■ parar**, fechar a janela ou sair encerra o listener e o túnel.
 
 ## MCP
 

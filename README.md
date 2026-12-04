@@ -39,6 +39,7 @@ cargo build --release -p yuki
 | ⌘⌥E | environments and variables |
 | ⌘⇧G | git panel |
 | ⌘⇧T | toolbox: base64, JWT, URL, hashes, timestamps, QR code, password, UUID |
+| ⌘⇧I | webhook inbox |
 | ⌘, | settings: general (every workspace), workspace, appearance |
 | ⌘B | toggle sidebar |
 | ⌘W / ⌃⇥ / ⌃⇧⇥ | close / next / previous tab |
@@ -94,6 +95,18 @@ No variable needed: in any template field — a folder's or the workspace's auth
 ⌘⇧P → **Import collection…** (or ⌘O → **+ import collection…**) reads a Voleeo bundle, Yaak, Postman (v2.0/2.1), Insomnia (v4 JSON or v5 YAML), OpenAPI/Swagger or Bruno file: pick what comes in from the tree, into a new workspace or into a folder of any existing one. Auth and headers set on the collection or a folder are copied onto each request. **Export workspace…** writes the open workspace as Voleeo, Yaak, Postman (environments as sibling files) or Insomnia v4; tick **folders** to export only those (with their subfolders; the folders above them come along for the auth, headers and variables they pass down), or right-click a folder → **export folder…**. Secret values are left empty unless you tick **include secrets**.
 
 A `curl …` command pasted into the URL bar (DevTools **Copy as cURL**, API docs) becomes the open request: method, URL and query, headers, body and basic auth. Copy one anywhere and come back to Yuki: **▸ import cURL** shows in the status bar and makes it a new request in one click (✕ dismisses it).
+
+## Webhook inbox
+
+⌘⇧I (or the webhook icon in the status bar) → **▸ listen** opens a port on this machine (`http://127.0.0.1:PORT`, click copies it) and lists every request that arrives, newest first: method, path and time. Pick one to see its body (highlighted, JSON indented) or its headers (select and ⌘C); **cURL** copies it as a command, **save** makes it a request in the workspace, and **▸ replay** sends it again — same method, path, headers and body — to the **replay to** base (your local server, say). Every request gets the **reply**: `200` with an empty body unless you change it; `{{body.field}}` and `{{query.name}}` in the reply body take that value from the request, for providers that ask for a challenge back (`{{query.hub.challenge}}` for Meta, `{{body.challenge}}` for Slack). **▸ public url** runs a tunnel and shows its `https://` address for the provider to call; settings → general → **inbox tunnel** picks which:
+
+| Tunnel | Needs | Address |
+|---|---|---|
+| **localhost.run** (default) | nothing: the `ssh` macOS ships, no account | changes every time and from time to time; the free tier is slowed down |
+| **ngrok** | `brew install ngrok`, then `ngrok config add-authtoken <token>` once (settings says whether it's found) | fixed with your free domain from dashboard.ngrok.com → Domains; a new one each time if left empty |
+| **command** | whatever it runs, `{port}` being the local port (`cloudflared tunnel --url http://127.0.0.1:{port}`) | the first `https://` address it prints with no path |
+
+Payloads go through the tunnel provider's server. Bodies are kept up to 1 MB and the last 200 requests, in memory only. Closing the panel keeps listening (a green dot on the webhook icon); **■ stop**, closing the window or quitting stops the listener and the tunnel.
 
 ## MCP
 

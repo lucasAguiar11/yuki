@@ -41,6 +41,12 @@ pub struct Prefs {
     /// The version the last launch from `Yuki.app` ran (`update::note_version`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_version: Option<String>,
+    /// Webhook inbox: which tunnel gives its port a public URL.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::inbox_tunnel::TunnelPrefs::is_default"
+    )]
+    pub tunnel: crate::inbox_tunnel::TunnelPrefs,
 }
 
 impl Global for Prefs {}
@@ -124,6 +130,7 @@ impl Prefs {
             open_in_new_window: prefs.open_in_new_window,
             workspaces_dir: prefs.workspaces_dir.take(),
             last_version: prefs.last_version.take(),
+            tunnel: std::mem::take(&mut prefs.tunnel),
             ..Prefs::default()
         };
         let prefs = prefs.clone();

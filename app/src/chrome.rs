@@ -15,8 +15,7 @@ use crate::{
     update::{State, Updater},
     workspace::Yuki,
     ImportCollection, ImportVoleeo, InstallUpdate, NewRequest, OpenCommands, OpenEnvs, OpenMcp,
-    OpenRequests, OpenSettings, OpenWorkspaces, ToggleEditor, ToggleGit, ToggleLayout,
-    ToggleSidebar, ToggleToolbox, ToggleVars,
+    OpenRequests, OpenSettings, OpenWorkspaces, ToggleGit, ToggleLayout,
 };
 
 /// `demo / JSONPlaceholder / photos                         env [Local ▾]`
@@ -163,16 +162,10 @@ pub fn status_line(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
                 )
         });
     let theme = cx.theme();
-    let commands: [(&str, &str, Box<dyn Action>); 9] = [
+    let commands: [(&str, &str, Box<dyn Action>); 3] = [
         (":requests", "⌘P", Box::new(OpenRequests)),
         (":workspace", "⌘O", Box::new(OpenWorkspaces)),
         (":commands", "⌘⇧P", Box::new(OpenCommands)),
-        (":sidebar", "⌘B", Box::new(ToggleSidebar)),
-        (":request", "⌘E", Box::new(ToggleEditor)),
-        (":vars", "⌘⇧E", Box::new(ToggleVars)),
-        (":envs", "⌘⌥E", Box::new(OpenEnvs)),
-        (":git", "⌘⇧G", Box::new(ToggleGit)),
-        (":tools", "⌘⇧T", Box::new(ToggleToolbox)),
     ];
     // `⎇ main · 3 ↑1` — branch, uncommitted changes, unpushed commits.
     let git = yuki.git.view.as_ref().filter(|v| v.info.is_repo).map(|v| {
@@ -255,49 +248,41 @@ pub fn status_line(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
             .child(t!("✓ v%{v} · what's new", v = env!("CARGO_PKG_VERSION")).into_owned())
             .on_click(|_, window, cx| crate::changelog::open_whats_new(window, cx))
     });
-    // Response below / beside the request: the current one lit, the other
-    // switches. Only while a request is open — it's that view's layout.
     let beside = cx.global::<crate::prefs::Prefs>().response_beside;
-    let (fg, muted, lit, radius) = (
-        theme.foreground,
-        theme.muted_foreground,
-        theme.secondary,
-        theme.radius,
-    );
-    let layout = |id: &'static str, icon: IconName, on: bool, tip: String| {
-        let current = on == beside;
+    let (fg, radius) = (theme.foreground, theme.radius);
+    let layouts = yuki.active_editor().is_some().then(|| {
+        let (icon, tip) = if beside {
+            (IconName::PanelRight, t!("response beside · ⌘⌥L"))
+        } else {
+            (IconName::PanelBottom, t!("response below · ⌘⌥L"))
+        };
+        let tip = SharedString::from(tip.into_owned());
         div()
-            .id(id)
+            .id("layout-toggle")
             .p_0p5()
             .rounded(radius)
             .cursor_pointer()
-            .text_color(if current { fg } else { muted })
-            .when(current, |d| d.bg(lit))
             .hover(move |s| s.text_color(fg))
             .child(Icon::new(icon).xsmall())
             .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
-            .on_click(move |_, window, cx| {
-                if !current {
-                    window.dispatch_action(Box::new(ToggleLayout), cx)
-                }
-            })
-    };
-    let layouts = yuki.active_editor().is_some().then(|| {
-        h_flex()
-            .gap_0p5()
-            .child(layout(
-                "layout-below",
-                IconName::PanelBottom,
-                false,
-                t!("response below · ⌘⌥L").into_owned(),
-            ))
-            .child(layout(
-                "layout-beside",
-                IconName::PanelRight,
-                true,
-                t!("response beside · ⌘⌥L").into_owned(),
-            ))
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleLayout), cx))
     });
+    // Panel icons sit on the side of what they open: the sidebar's at the left
+    // edge, the rest at the right (`status_panels`).
+    let icons = |r: std::ops::Range<usize>| crate::status_panels::render(yuki, r, cx);
+    let hints = commands
+        .into_iter()
+        .enumerate()
+        .map(|(i, (name, key, action))| {
+            h_flex()
+                .id(("cmd", i))
+                .gap_1()
+                .cursor_pointer()
+                .hover(|s| s.text_color(theme.foreground))
+                .child(t!(name))
+                .child(div().text_color(ui::faint(cx)).child(key))
+                .on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx))
+        });
     h_flex()
         .h(px(24.))
         .px_3()
@@ -308,27 +293,13 @@ pub fn status_line(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
         .bg(theme.status_bar)
         .border_t_1()
         .border_color(theme.status_bar_border)
-        .children(
-            commands
-                .into_iter()
-                .enumerate()
-                .map(|(i, (name, key, action))| {
-                    h_flex()
-                        .id(("cmd", i))
-                        .gap_1()
-                        .cursor_pointer()
-                        .hover(|s| s.text_color(theme.foreground))
-                        .child(t!(name))
-                        .child(div().text_color(ui::faint(cx)).child(key))
-                        .on_click(move |_, window, cx| {
-                            window.dispatch_action(action.boxed_clone(), cx)
-                        })
-                }),
-        )
+        .child(icons(0..1))
+        .children(hints)
         .child(div().flex_1())
         .child(yuki.status.clone())
         .children(clip)
         .children(layouts)
+        .child(icons(1..7))
         .children(git)
         .child(mcp)
         .children(updated)

@@ -10,6 +10,7 @@
 | FEAT-20261014-response-vars | Response fields as variables (`$response.body`) | done | TBD | FEAT-20261014-template-functions | `crates/yuki-mcp/src/resolve/**`, `crates/yuki-mcp/src/api/request/send.rs`, `app/src/{capture,capture_view,response,backend,vars}.rs` | [brief](features/FEAT-20261014-response-vars.md), [plan](plans/FEAT-20261014-response-vars-plan.md) |
 | FEAT-20261015-request-variations | Request variations (whole-field overrides, active one in the request YAML) | done | TBD | - | `crates/yuki-core/src/types/http.rs`, `crates/yuki-storage/src/request/**`, `crates/yuki-mcp/src/api/request/**`, `crates/yuki-{import,export}/**`, `app/src/{editor,document,draft,backend,secrets,variation}.rs` | [brief](features/FEAT-20261015-request-variations.md), [plan](plans/FEAT-20261015-request-variations-plan.md), [adr](adr/ADR-20261015-request-variations-inline.md) |
 | FEAT-20261016-paste-curl | Paste a cURL command into the URL bar | done | TBD | - | `app/src/{paste_curl,editor}.rs` | [brief](features/FEAT-20261016-paste-curl.md), [plan](plans/FEAT-20261016-paste-curl-plan.md) |
+| FEAT-20261204-webhook-inbox | Webhook inbox: local listener + tunnel choice, received requests in a panel | done | TBD | - | `crates/yuki-inbox/**` (new), `app/src/{inbox,inbox_panel,inbox_detail,inbox_actions,inbox_tunnel,status_panels,tab_open,main,workspace,chrome,palette,prefs,settings,settings_general,settings_view,windows,session,curl}.rs` | [brief](features/FEAT-20261204-webhook-inbox.md), [plan](plans/FEAT-20261204-webhook-inbox-plan.md) |
 
 ## Status Values
 

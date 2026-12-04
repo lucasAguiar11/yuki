@@ -10,7 +10,7 @@ use yuki_core::Workspace;
 use crate::{
     backend::{self, Backend, WorkspaceData},
     chrome,
-    editor::{EditorChanged, RequestEditor},
+    editor::RequestEditor,
     env_screen::EnvScreen,
     git::Git,
     git_panel,
@@ -51,6 +51,9 @@ pub struct Yuki {
     pub(crate) git_panel: bool,
     /// The toolbox panel, while open (`toolbox_panel.rs`).
     pub(crate) toolbox: Option<crate::toolbox_panel::Toolbox>,
+    /// The inbox panel shown; listening (`inbox`) outlives it.
+    pub(crate) inbox_panel: bool,
+    pub(crate) inbox: Option<crate::inbox::Inbox>,
     pub git: Git,
     /// Show secret values in the variables panel.
     pub reveal: bool,
@@ -78,7 +81,7 @@ pub struct Yuki {
     _activation: Option<Subscription>,
     /// Workspace this window was opened for; taken by the first list load.
     start_ws: Option<String>,
-    _subs: Vec<Subscription>,
+    pub(crate) _subs: Vec<Subscription>,
 }
 
 impl Yuki {
@@ -111,6 +114,8 @@ impl Yuki {
             vars_panel,
             git_panel,
             toolbox: None,
+            inbox_panel: false,
+            inbox: None,
             git: Git::default(),
             reveal: false,
             env: None,
@@ -258,61 +263,6 @@ impl Yuki {
         self.rows = tree::rows(&d.folders, &d.requests, &self.collapsed, root);
     }
 
-    pub fn open_request(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        self.scope_active = false;
-        if let Some(ix) = self.tabs.iter().position(|t| t.read(cx).saved.id == id) {
-            self.active = ix;
-        } else {
-            let Some(req) = self
-                .data
-                .as_ref()
-                .and_then(|d| d.requests.iter().find(|r| r.id == id))
-                .cloned()
-            else {
-                return;
-            };
-            let (backend, env) = (self.backend.clone(), self.env_id(cx));
-            let editor = cx.new(|cx| RequestEditor::new(backend, req, env, window, cx));
-            let changed = self.git.change_of(id).is_some();
-            editor.update(cx, |e, _| e.git_changed = changed);
-            self._subs.push(
-                cx.subscribe(&editor, |this, editor, _: &EditorChanged, cx| {
-                    // Keep the sidebar/palette copy in sync with what's on disk.
-                    let saved = editor.read(cx).saved.clone();
-                    if let Some(r) = this
-                        .data
-                        .as_mut()
-                        .and_then(|d| d.requests.iter_mut().find(|r| r.id == saved.id))
-                    {
-                        *r = saved;
-                    }
-                    this.refresh_rows();
-                    // A save changes what git sees.
-                    this.refresh_git(cx);
-                    cx.notify();
-                }),
-            );
-            // A variable changed (captured field, or a send that feeds one):
-            // every open tab re-resolves its variables.
-            self._subs.push(cx.subscribe_in(
-                &editor,
-                window,
-                |this, _, _: &crate::capture_view::VarsChanged, window, cx| {
-                    for tab in &this.tabs {
-                        tab.update(cx, |e, cx| {
-                            e.load_vars(cx);
-                            e.sync_history(window, cx);
-                        });
-                    }
-                },
-            ));
-            self.tabs.push(editor);
-            self.active = self.tabs.len() - 1;
-        }
-        self.focus_active(window, cx);
-        cx.notify();
-    }
-
     pub(crate) fn active_editor(&self) -> Option<&Entity<RequestEditor>> {
         self.tabs.get(self.active).filter(|_| !self.scope_active)
     }
@@ -338,38 +288,6 @@ impl Yuki {
                 }
             }
         }
-    }
-
-    pub fn close_tab(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
-        if ix >= self.tabs.len() {
-            return;
-        }
-        // Closing never loses edits: flush a dirty tab first.
-        self.tabs[ix].update(cx, |e, cx| e.save(cx));
-        self.tabs.remove(ix);
-        self.active = self.active.min(self.tabs.len().saturating_sub(1));
-        self.focus_active(window, cx);
-        cx.notify();
-    }
-
-    pub fn activate_tab(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
-        if ix < self.tabs.len() {
-            self.scope_active = false;
-            self.active = ix;
-            self.focus_active(window, cx);
-            cx.notify();
-        }
-    }
-
-    /// Keyboard-first: the active tab's URL bar owns focus, else the root.
-    pub(crate) fn focus_active(&self, window: &mut Window, cx: &mut App) {
-        let scope = self.scope.as_ref().filter(|_| self.scope_active);
-        let handle = match (scope, self.active_editor()) {
-            (Some((view, _)), _) => view.read(cx).focus.clone(),
-            (None, Some(e)) => e.read(cx).url_focus(cx),
-            (None, None) => self.focus.clone(),
-        };
-        handle.focus(window, cx);
     }
 
     fn import_voleeo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -426,8 +344,11 @@ impl Yuki {
         let s = cx.global::<Session>();
         let (sidebar_w, panel_w) = (px(s.sidebar_width), px(s.panel_width));
         let side = self.sidebar;
-        let right_on = self.vars_panel || self.git_panel || self.toolbox.is_some();
-        let right = if self.toolbox.is_some() {
+        let right_on =
+            self.vars_panel || self.git_panel || self.toolbox.is_some() || self.inbox_panel;
+        let right = if self.inbox_panel {
+            4
+        } else if self.toolbox.is_some() {
             3
         } else if self.git_panel {
             2
@@ -472,7 +393,9 @@ impl Yuki {
                 .child(center),
         );
         if right_on {
-            let panel = if self.toolbox.is_some() {
+            let panel = if self.inbox_panel {
+                crate::inbox_panel::render(self, cx).into_any_element()
+            } else if self.toolbox.is_some() {
                 crate::toolbox_panel::render(self, cx).into_any_element()
             } else if self.git_panel {
                 git_panel::render(self, cx).into_any_element()
@@ -517,6 +440,7 @@ impl Render for Yuki {
             .map(|el| crate::mcp_view::on_actions(el, cx))
             .map(|el| crate::transfer_ui::on_actions(el, cx))
             .map(|el| crate::toolbox_panel::on_actions(el, cx))
+            .map(|el| crate::inbox_panel::on_actions(el, cx))
             .on_action(cx.listener(|this, _: &OpenWorkspaceInWindow, window, cx| {
                 this.open_palette(Kind::NewWindow, window, cx)
             }))
@@ -534,12 +458,14 @@ impl Render for Yuki {
                 this.vars_panel = !this.vars_panel;
                 this.git_panel = false;
                 this.toolbox = None;
+                this.inbox_panel = false;
                 cx.notify();
             }))
             .on_action(cx.listener(|this, _: &ToggleGit, _, cx| {
                 this.git_panel = !this.git_panel;
                 this.vars_panel = false;
                 this.toolbox = None;
+                this.inbox_panel = false;
                 this.refresh_git(cx);
                 cx.notify();
             }))

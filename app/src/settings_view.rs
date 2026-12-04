@@ -388,6 +388,7 @@ impl SettingsScreen {
                 Some(t!("general only, no workspace setting · every send but localhost goes through it: http://, https:// or socks5://, user:pass@ if it asks · empty connects directly.").into_owned()),
                 cx,
             ))
+            .child(crate::inbox_tunnel::render(self, cx))
             .into_any_element()
     }
 

@@ -152,7 +152,7 @@ impl Yuki {
         cx: &mut Context<Self>,
     ) {
         for id in ids {
-            self.open_request(id, window, cx);
+            self.open_tab(id, window, cx);
         }
         let ix = active.and_then(|a| self.tabs.iter().position(|t| t.read(cx).saved.id == a));
         self.active = ix.unwrap_or(0);

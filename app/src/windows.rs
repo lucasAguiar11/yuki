@@ -130,6 +130,8 @@ pub fn save_session(last: Option<EntityId>, cx: &mut App) {
 pub fn quit(cx: &mut App) {
     for y in alive(cx) {
         y.read(cx).flush_blocking(cx);
+        // Kills the tunnel now: nothing gets dropped once the app quits.
+        y.update(cx, |y, _| y.inbox = None);
     }
     let active = cx.active_window();
     let last = cx

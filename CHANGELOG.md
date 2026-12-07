@@ -1,3 +1,14 @@
+### v0.27.0
+
+##### Features
+
+- Pick the kube context from a select
+- Run kubectl and ssh port forwards from a panel
+
+##### Bug Fixes
+
+- Show loading and the whole kubectl error in the cluster picker
+
 ### v0.26.0
 
 ##### Features

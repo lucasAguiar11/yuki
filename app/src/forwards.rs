@@ -242,9 +242,9 @@ fn kubectl(args: &[&str], path: &str) -> Result<String, String> {
     if out.status.success() {
         return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
     }
-    let err = String::from_utf8_lossy(&out.stderr);
-    let lines: Vec<&str> = err.lines().filter(|l| !l.trim().is_empty()).collect();
-    Err(lines[lines.len().saturating_sub(3)..].join("\n"))
+    Err(forward::kubectl_error(&String::from_utf8_lossy(
+        &out.stderr,
+    )))
 }
 
 fn port_owner(port: u16) -> String {

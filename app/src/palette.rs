@@ -75,6 +75,8 @@ pub struct Palette {
     pub targets: Vec<Target>,
     /// Rows still loading: rebuilt when they arrive.
     pub pending: bool,
+    /// Wrapped lines beyond one per row (a long error): room in the height.
+    pub extra_rows: usize,
     _rows: Subscription,
 }
 
@@ -105,6 +107,7 @@ impl Palette {
             items,
             targets,
             pending: false,
+            extra_rows: 0,
             _rows,
         }
     }
@@ -155,7 +158,7 @@ impl Palette {
                             .placeholder(placeholder.into_owned())
                             .bordered(false)
                             .max_h(px(list_height(
-                                self.state.read(cx).matched_count(),
+                                self.state.read(cx).matched_count() + self.extra_rows,
                                 if self.kind == Kind::Requests {
                                     REQUEST_ROW_H
                                 } else {
@@ -340,10 +343,16 @@ impl Yuki {
             Kind::ForwardContexts(list) => Self::context_items(list),
             Kind::ForwardServices(ctx) => self.service_items(ctx, cx),
         };
-        let pending =
-            matches!(&kind, Kind::ForwardServices(ctx) if Self::services_pending(ctx, cx));
+        let (pending, extra_rows) = match &kind {
+            Kind::ForwardServices(ctx) => (
+                Self::services_pending(ctx, cx),
+                Self::services_extra_rows(ctx, cx),
+            ),
+            _ => (false, 0),
+        };
         let mut palette = Palette::new(kind, items, window, cx);
         palette.pending = pending;
+        palette.extra_rows = extra_rows;
         self.palette = Some(palette);
         cx.notify();
     }

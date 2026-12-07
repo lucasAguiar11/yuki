@@ -3,7 +3,9 @@
 //! local port (its own when free) and marks it ✓; the list stays open for the
 //! next one. Services are cached per context until ↻ reload.
 
-use gpui_kit::component::{command::CommandItem, h_flex, ActiveTheme as _};
+use gpui_kit::component::{
+    command::CommandItem, h_flex, spinner::Spinner, ActiveTheme as _, Sizable as _,
+};
 use gpui_kit::*;
 
 use crate::{
@@ -13,10 +15,6 @@ use crate::{
     ui,
     workspace::Yuki,
 };
-
-fn note(text: String) -> (CommandItem, Target) {
-    (CommandItem::new().label(text), Target::Note)
-}
 
 fn svc_item(s: &Svc, added: bool) -> CommandItem {
     let (name, port, ns) = (s.name.clone(), s.port, s.namespace.clone());
@@ -135,13 +133,28 @@ impl Yuki {
                     .chain([reload(t!("↻ reload services").into_owned())])
                     .collect()
             }
-            Some(Some(Err(e))) => vec![
-                note(format!("kubectl: {}", e.replace('\n', " · "))),
-                reload(t!("↻ try again").into_owned()),
-            ],
-            _ => vec![note(
-                t!("loading services of %{ctx}…", ctx = ctx).into_owned(),
-            )],
+            Some(Some(Err(e))) => {
+                let text = format!("kubectl: {}", e.replace('\n', " · "));
+                let item = CommandItem::new().label(text.clone()).child(move |_, cx| {
+                    // Wraps: the whole reason matters (timeout, login, VPN).
+                    div()
+                        .w_full()
+                        .text_color(cx.theme().red)
+                        .child(text.clone())
+                });
+                vec![(item, Target::Note), reload(t!("↻ try again").into_owned())]
+            }
+            _ => {
+                let text = t!("loading services of %{ctx}…", ctx = ctx).into_owned();
+                let item = CommandItem::new().label(text.clone()).child(move |_, cx| {
+                    let muted = cx.theme().muted_foreground;
+                    h_flex()
+                        .gap_2()
+                        .child(Spinner::new().small().color(muted))
+                        .child(div().text_color(muted).child(text.clone()))
+                });
+                vec![(item, Target::Note)]
+            }
         }
     }
 
@@ -161,6 +174,15 @@ impl Yuki {
         );
         if loaded {
             self.open_palette(Kind::ForwardServices(ctx), window, cx);
+        }
+    }
+
+    /// Lines a kubectl error wraps to beyond its row's first.
+    pub(crate) fn services_extra_rows(ctx: &str, cx: &App) -> usize {
+        match forwards::entity(cx).read(cx).services.get(ctx) {
+            // shortcut: ~60 chars a line at the palette's 560 px; overshooting only leaves room.
+            Some(Some(Err(e))) => (e.len() + 9) / 60,
+            _ => 0,
         }
     }
 

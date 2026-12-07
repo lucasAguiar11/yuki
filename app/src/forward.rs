@@ -180,6 +180,24 @@ pub fn reason(output: &str) -> String {
         .join("\n")
 }
 
+/// What a failed kubectl call says, for a person: klog records
+/// (`E1207 18:08:37.4 45216 memcache.go:265] …`) repeat the plain summary line,
+/// so they go when one is there. The last 3 lines.
+pub fn kubectl_error(stderr: &str) -> String {
+    let klog = |l: &str| {
+        let b = l.as_bytes();
+        b.len() > 5 && b"IWEF".contains(&b[0]) && b[1..5].iter().all(u8::is_ascii_digit)
+    };
+    let lines: Vec<&str> = stderr
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let plain: Vec<&str> = lines.iter().copied().filter(|l| !klog(l)).collect();
+    let lines = if plain.is_empty() { lines } else { plain };
+    lines[lines.len().saturating_sub(3)..].join("\n")
+}
+
 pub fn is_prod(context: &str) -> bool {
     context.to_ascii_lowercase().contains("prod")
 }
@@ -283,6 +301,19 @@ pub fn owner(lsof: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::{owner, reason, services, suggest_port, PortForward, Via};
+
+    #[test]
+    fn kubectl_error_keeps_the_plain_summary() {
+        let err = "E1207 18:08:37.416625   45216 memcache.go:265] \"Unhandled Error\" err=\"refused\"\n\
+                   E1207 18:08:37.417758   45216 memcache.go:265] \"Unhandled Error\" err=\"refused\"\n\
+                   The connection to the server 127.0.0.1:6443 was refused - did you specify the right host or port?\n";
+        assert_eq!(
+            super::kubectl_error(err),
+            "The connection to the server 127.0.0.1:6443 was refused - did you specify the right host or port?"
+        );
+        // Only klog lines: they're all there is to say.
+        assert!(super::kubectl_error("E1207 1 x.go:1] boom").contains("boom"));
+    }
 
     #[test]
     fn reason_drops_kubectl_routine_lines() {

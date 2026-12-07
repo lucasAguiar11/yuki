@@ -4,7 +4,7 @@
 //! (`forward_pick.rs`) or blank. Running them: `forwards.rs`.
 
 use gpui_kit::component::{
-    h_flex, input::Input, tooltip::Tooltip, v_flex, ActiveTheme as _, Sizable as _,
+    h_flex, input::Input, select::Select, tooltip::Tooltip, v_flex, ActiveTheme as _, Sizable as _,
 };
 use gpui_kit::{prelude::FluentBuilder as _, *};
 
@@ -228,6 +228,8 @@ fn row(
             None,
         ),
         Some(State::Up) => (to, muted, None),
+        // Nothing to start yet: no half-built target (`:0`) on display.
+        None if !def.complete() => (t!("incomplete").into_owned(), faint, None),
         None => (to, faint, None),
     };
     let port = match def.local_port {
@@ -235,11 +237,8 @@ fn row(
         p => format!(":{p}"),
     };
     let toggle = if !def.complete() {
-        div()
-            .flex_none()
-            .text_color(faint)
-            .child(t!("incomplete").into_owned())
-            .into_any_element()
+        // Keeps the port column where the other rows have it.
+        div().w(px(20.)).flex_none().into_any_element()
     } else {
         let on = state.is_some();
         let (glyph, tip) = match on {
@@ -368,15 +367,18 @@ fn editor(yuki: &Yuki, ix: usize, cx: &mut Context<Yuki>) -> AnyElement {
         .gap_1p5()
         .border_b_1()
         .border_color(border);
-    for &(f, ref state) in &ed.inputs {
-        if matches!(f, Field::LocalPort | Field::RemotePort) {
-            continue;
-        }
+    for &f in ed.fields {
+        let control = match (f, &ed.context, input(f)) {
+            (Field::LocalPort | Field::RemotePort, ..) => continue,
+            (Field::Context, Some(select), _) => Select::new(select).xsmall().into_any_element(),
+            (_, _, Some(state)) => Input::new(&state).xsmall().into_any_element(),
+            _ => continue,
+        };
         col = col.child(
             h_flex()
                 .gap_2()
                 .child(label_col(label(f)))
-                .child(div().flex_1().min_w_0().child(Input::new(state).xsmall())),
+                .child(div().flex_1().min_w_0().child(control)),
         );
     }
     if let (Some(local), Some(remote)) = (input(Field::LocalPort), input(Field::RemotePort)) {

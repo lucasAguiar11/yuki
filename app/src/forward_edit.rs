@@ -1,12 +1,15 @@
 //! The forward open for editing in the panel (one at a time): an input per
-//! field of its kind; every change goes back through `Forwards::set_list`,
-//! which stops the forward if it was running (it's a different one now).
+//! field of its kind, the kube context a select over the kubeconfig's; every
+//! change goes back through `Forwards::set_list`, which stops the forward if
+//! it was running (it's a different one now).
 
 use gpui_kit::component::{
     button::ButtonVariant,
     dialog::AlertDialog,
     input::{InputEvent, InputState},
-    WindowExt as _,
+    searchable_list::SearchableVec,
+    select::{SelectEvent, SelectState},
+    IndexPath, WindowExt as _,
 };
 use gpui_kit::*;
 
@@ -16,11 +19,47 @@ use crate::{
     workspace::Yuki,
 };
 
+pub type ContextSelect = SelectState<SearchableVec<SharedString>>;
+
 pub struct ForwardEdit {
     pub ws: String,
     pub ix: usize,
+    pub fields: &'static [Field],
+    /// Every field but the context.
     pub inputs: Vec<(Field, Entity<InputState>)>,
+    /// kubectl only.
+    pub context: Option<Entity<ContextSelect>>,
     _subs: Vec<Subscription>,
+    _contexts: Option<Task<()>>,
+}
+
+/// Row 0 is "current context" (stored as empty); a saved context the
+/// kubeconfig no longer has stays listed, so opening the editor loses nothing.
+fn context_items(names: &[String], chosen: &str) -> (Vec<SharedString>, usize) {
+    let mut items: Vec<SharedString> = vec![t!("current context").into_owned().into()];
+    items.extend(names.iter().map(|n| SharedString::from(n.clone())));
+    if !chosen.is_empty() && !names.iter().any(|n| n == chosen) {
+        items.push(chosen.to_string().into());
+    }
+    let ix = match chosen {
+        "" => 0,
+        c => items
+            .iter()
+            .skip(1)
+            .position(|i| i == c)
+            .map_or(0, |p| p + 1),
+    };
+    (items, ix)
+}
+
+fn chosen_context(select: &ContextSelect, cx: &App) -> String {
+    match select.selected_index(cx).map(|ix| ix.row) {
+        None | Some(0) => String::new(),
+        Some(_) => select
+            .selected_value()
+            .map(|v| v.to_string())
+            .unwrap_or_default(),
+    }
 }
 
 pub fn label(f: Field) -> String {
@@ -81,6 +120,7 @@ impl Yuki {
         let inputs: Vec<_> = def
             .fields()
             .iter()
+            .filter(|f| **f != Field::Context)
             .map(|&f| {
                 let input = cx.new(|cx| {
                     InputState::new(window, cx)
@@ -90,7 +130,7 @@ impl Yuki {
                 (f, input)
             })
             .collect();
-        let _subs = inputs
+        let mut _subs: Vec<Subscription> = inputs
             .iter()
             .map(|(_, input)| {
                 cx.subscribe(input, |this, _, ev: &InputEvent, cx| {
@@ -100,6 +140,44 @@ impl Yuki {
                 })
             })
             .collect();
+        let (mut context, mut _contexts) = (None, None);
+        if def.via == Via::Kubectl {
+            // The saved one right away; the kubeconfig's once kubectl answers.
+            let (items, ix) = context_items(&[], &def.context);
+            let select = cx.new(|cx| {
+                SelectState::new(
+                    SearchableVec::new(items),
+                    Some(IndexPath::new(ix)),
+                    window,
+                    cx,
+                )
+                .searchable(true)
+            });
+            _subs.push(cx.subscribe(
+                &select,
+                |this, _, ev: &SelectEvent<SearchableVec<SharedString>>, cx| {
+                    if let SelectEvent::Confirm(Some(_)) = ev {
+                        this.forward_input_changed(cx);
+                    }
+                },
+            ));
+            let (load, sel) = (forwards::contexts(cx), select.clone());
+            _contexts = Some(cx.spawn_in(window, async move |_, cx| {
+                let Ok(list) = load.await else {
+                    return;
+                };
+                let names: Vec<String> = list.into_iter().map(|(n, _)| n).collect();
+                _ = cx.update(|window, cx| {
+                    sel.update(cx, |s, cx| {
+                        let (items, ix) = context_items(&names, &chosen_context(s, cx));
+                        s.set_items(SearchableVec::new(items), window, cx);
+                        s.set_selected_index(Some(IndexPath::new(ix)), window, cx);
+                        cx.notify();
+                    })
+                });
+            }));
+            context = Some(select);
+        }
         if focus {
             if let Some((_, first)) = inputs.first() {
                 first.update(cx, |i, cx| i.focus(window, cx));
@@ -108,8 +186,11 @@ impl Yuki {
         self.forward_edit = Some(ForwardEdit {
             ws,
             ix,
+            fields: def.fields(),
             inputs,
+            context,
             _subs,
+            _contexts,
         });
         cx.notify();
     }
@@ -126,6 +207,9 @@ impl Yuki {
         };
         for (field, input) in &ed.inputs {
             def.set(*field, &input.read(cx).value());
+        }
+        if let Some(select) = &ed.context {
+            def.context = chosen_context(select.read(cx), cx);
         }
         let ws = ed.ws.clone();
         forwards::entity(cx).update(cx, |f, cx| f.set_list(&ws, list, cx));

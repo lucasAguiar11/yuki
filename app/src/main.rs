@@ -31,6 +31,11 @@ mod envs;
 mod export_folders;
 mod export_view;
 mod focus_folder;
+mod forward;
+mod forward_edit;
+mod forward_panel;
+mod forward_pick;
+mod forwards;
 mod git;
 mod git_changes;
 mod git_ops;
@@ -119,6 +124,7 @@ actions!(
         ToggleGit,
         ToggleToolbox,
         ToggleInbox,
+        ToggleForwards,
         OpenEnvs,
         CloseEnvs,
         OpenSettings,
@@ -179,6 +185,7 @@ fn bind_keys(cx: &mut App) {
         KeyBinding::new("cmd-shift-g", ToggleGit, None),
         KeyBinding::new("cmd-shift-t", ToggleToolbox, None),
         KeyBinding::new("cmd-shift-i", ToggleInbox, None),
+        KeyBinding::new("cmd-shift-f", ToggleForwards, None),
         KeyBinding::new("cmd-alt-e", OpenEnvs, None),
         KeyBinding::new("cmd-alt-l", ToggleLayout, None),
         KeyBinding::new("escape", CloseEnvs, Some("EnvScreen")),
@@ -239,6 +246,7 @@ fn bind_keys(cx: &mut App) {
     cx.on_action(|_: &ReportBug, cx| cx.open_url(&about::bug_url()));
     cx.on_window_closed(|cx, _| {
         if cx.windows().is_empty() {
+            forwards::stop_all(cx);
             cx.quit();
         }
     })
@@ -268,7 +276,8 @@ gpui_kit::assets::icon_assets!(
         Variable,
         GitBranch,
         Wrench,
-        Webhook
+        Webhook,
+        Cable
     ]
 );
 

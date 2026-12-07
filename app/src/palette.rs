@@ -18,6 +18,10 @@ pub enum Kind {
     NewWindow,
     /// Pick the destination folder of this item.
     Move(SharedString),
+    /// "+ from cluster": the kube contexts, `(name, current)`.
+    ForwardContexts(Vec<(String, bool)>),
+    /// Then that context's services (`forward_pick.rs`).
+    ForwardServices(String),
 }
 
 /// What confirming row `i` does. Rows with an `Action` dispatch it themselves;
@@ -32,6 +36,14 @@ pub enum Target {
         item: SharedString,
         folder: Option<String>,
     },
+    /// A line to read (loading, an error); confirming it does nothing.
+    Note,
+    ForwardContext(String),
+    ForwardSvc {
+        context: String,
+        ix: usize,
+    },
+    ForwardReload(String),
 }
 
 /// `alt` = ⌘⇧O: the opposite of settings → general's choice.
@@ -61,6 +73,8 @@ pub struct Palette {
     pub state: Entity<CommandState>,
     pub items: Vec<CommandItem>,
     pub targets: Vec<Target>,
+    /// Rows still loading: rebuilt when they arrive.
+    pub pending: bool,
     _rows: Subscription,
 }
 
@@ -90,6 +104,7 @@ impl Palette {
             state,
             items,
             targets,
+            pending: false,
             _rows,
         }
     }
@@ -97,12 +112,14 @@ impl Palette {
     pub fn render(&self, cx: &mut Context<Yuki>) -> impl IntoElement {
         let this = cx.entity().downgrade();
         let on_confirm = this.clone();
-        let placeholder = match self.kind {
+        let placeholder = match &self.kind {
             Kind::Requests => t!("Go to request…"),
             Kind::Commands => t!("Run command…"),
             Kind::Workspaces => workspace_title(false, cx).into(),
             Kind::NewWindow => workspace_title(true, cx).into(),
             Kind::Move(_) => t!("Move to…"),
+            Kind::ForwardContexts(_) => t!("Forward from which kube context…"),
+            Kind::ForwardServices(ctx) => t!("Add a service of %{ctx}…", ctx = ctx),
         };
         let theme = cx.theme();
         // Backdrop: a click outside dismisses, like Zed's modals.
@@ -263,6 +280,10 @@ impl Yuki {
                         Box::new(crate::ToggleInbox),
                     ),
                     action(&t!("Environments and variables…"), Box::new(OpenEnvs)),
+                    action(
+                        &t!("Port forwards: kubectl and ssh to localhost…"),
+                        Box::new(crate::ToggleForwards),
+                    ),
                     action(&t!("Settings…"), Box::new(OpenSettings)),
                     action(&t!("Check for updates…"), Box::new(CheckUpdates)),
                     action(&t!("About Yuki"), Box::new(OpenAbout)),
@@ -316,8 +337,14 @@ impl Yuki {
                     .collect()
             }
             Kind::Move(item) => self.move_targets(item),
+            Kind::ForwardContexts(list) => Self::context_items(list),
+            Kind::ForwardServices(ctx) => self.service_items(ctx, cx),
         };
-        self.palette = Some(Palette::new(kind, items, window, cx));
+        let pending =
+            matches!(&kind, Kind::ForwardServices(ctx) if Self::services_pending(ctx, cx));
+        let mut palette = Palette::new(kind, items, window, cx);
+        palette.pending = pending;
+        self.palette = Some(palette);
         cx.notify();
     }
 
@@ -332,6 +359,18 @@ impl Yuki {
             .palette
             .as_ref()
             .and_then(|p| p.targets.get(row).cloned());
+        // These keep the palette open: several services in a row.
+        match target {
+            Some(Target::Note) => return,
+            Some(Target::ForwardSvc { context, ix }) => {
+                return self.add_service(&context, ix, row, cx);
+            }
+            Some(Target::ForwardReload(ctx)) => {
+                crate::forwards::entity(cx).update(cx, |f, cx| f.load_services(&ctx, true, cx));
+                return self.open_palette(Kind::ForwardServices(ctx), window, cx);
+            }
+            _ => {}
+        }
         self.close_palette(window, cx);
         match target {
             Some(Target::Request(id)) => self.open_request(&id, window, cx),
@@ -345,7 +384,11 @@ impl Yuki {
             Some(Target::MoveTo { item, folder }) => {
                 self.move_item(item, Dest::Into(folder), window, cx)
             }
+            Some(Target::ForwardContext(ctx)) => {
+                self.open_palette(Kind::ForwardServices(ctx), window, cx)
+            }
             Some(Target::Action) | None => {}
+            Some(Target::Note | Target::ForwardSvc { .. } | Target::ForwardReload(_)) => {}
         }
     }
 }

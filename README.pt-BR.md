@@ -40,6 +40,7 @@ cargo build --release -p yuki
 | ⌘⇧G | painel do git |
 | ⌘⇧T | ferramentas: base64, JWT, URL, hashes, timestamps, QR code, senha, UUID |
 | ⌘⇧I | inbox de webhooks |
+| ⌘⇧F | port forwards |
 | ⌘, | configurações: geral (todos os workspaces), workspace, aparência |
 | ⌘B | mostrar/ocultar a barra lateral |
 | ⌘W / ⌃⇥ / ⌃⇧⇥ | fechar / próxima / aba anterior |
@@ -107,6 +108,17 @@ Um comando `curl …` colado na barra de URL (o **Copy as cURL** do DevTools, a 
 | **comando** | o que ele rodar, com `{port}` sendo a porta local (`cloudflared tunnel --url http://127.0.0.1:{port}`) | o primeiro endereço `https://` sem caminho que ele imprime |
 
 Os payloads passam pelo servidor do provedor do túnel. Bodies ficam até 1 MB e os últimos 200 requests, só em memória. Fechar o painel continua ouvindo (um ponto verde no ícone de webhook); **■ parar**, fechar a janela ou sair encerra o listener e o túnel.
+
+## Port forwards
+
+⌘⇧F (ou o ícone de cabo na barra de status) lista os port forwards do workspace: um serviço do cluster ou uma porta atrás de `ssh` acessível em `127.0.0.1`, para os serviços que você roda local. **+ do cluster** escolhe um context do kube e lista as portas dos serviços dele (`kubectl get svc -A`); cada um que você escolhe entra com a própria porta como local, ou com a próxima livre quando ela está ocupada. **+ kubectl** e **+ ssh** adicionam um em branco; clique numa linha para editá-la.
+
+| Tipo | Roda |
+|---|---|
+| **kubectl** | `kubectl --context C -n N port-forward --address 127.0.0.1 svc/x LOCAL:REMOTA` |
+| **ssh** | `ssh -N -L 127.0.0.1:LOCAL:HOST_REMOTO:REMOTA HOST` (chave ou agent: sem pedir senha) |
+
+**▸** inicia um, **▸ todos** todos os completos. Ele fica no ar (verde) quando a porta local responde. Se nunca subir, a linha mostra o motivo (login expirado, sem VPN, nome errado); depois de ter ficado no ar, ele reconecta sozinho quando cai (um pod reiniciado), tentando de novo após 1 s até a cada 30 s. Uma porta em que outro processo já escuta aparece com o dono dela. Contexts com `prod` no nome são marcados com ⚠. A lista fica só nesta máquina (`portForwards` no `workspace-settings.yaml`, nunca no git); os forwards seguem rodando entre workspaces e janelas, e param quando a Yuki fecha.
 
 ## MCP
 

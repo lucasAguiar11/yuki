@@ -11,4 +11,6 @@ mod tunnel;
 pub use listen::{listen, Received};
 pub use replay::{kept_header, replay};
 pub use reply::Reply;
-pub use tunnel::{installed, start as start_tunnel, Tunnel, TunnelEvent, DEFAULT_TUNNEL};
+pub use tunnel::{
+    installed, run as run_process, start as start_tunnel, Tunnel, TunnelEvent, DEFAULT_TUNNEL,
+};

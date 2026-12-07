@@ -299,7 +299,7 @@ pub fn status_line(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
         .child(yuki.status.clone())
         .children(clip)
         .children(layouts)
-        .child(icons(1..7))
+        .child(icons(1..8))
         .children(git)
         .child(mcp)
         .children(updated)

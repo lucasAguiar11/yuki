@@ -31,6 +31,7 @@ pub fn init(
     clients: watch::Receiver<usize>,
     cx: &mut App,
 ) {
+    crate::forwards::init(backend.clone(), cx);
     cx.set_global(Windows {
         backend,
         edits,
@@ -133,6 +134,7 @@ pub fn quit(cx: &mut App) {
         // Kills the tunnel now: nothing gets dropped once the app quits.
         y.update(cx, |y, _| y.inbox = None);
     }
+    crate::forwards::stop_all(cx);
     let active = cx.active_window();
     let last = cx
         .global::<Windows>()

@@ -40,6 +40,7 @@ cargo build --release -p yuki
 | ⌘⇧G | git panel |
 | ⌘⇧T | toolbox: base64, JWT, URL, hashes, timestamps, QR code, password, UUID |
 | ⌘⇧I | webhook inbox |
+| ⌘⇧F | port forwards |
 | ⌘, | settings: general (every workspace), workspace, appearance |
 | ⌘B | toggle sidebar |
 | ⌘W / ⌃⇥ / ⌃⇧⇥ | close / next / previous tab |
@@ -107,6 +108,17 @@ A `curl …` command pasted into the URL bar (DevTools **Copy as cURL**, API doc
 | **command** | whatever it runs, `{port}` being the local port (`cloudflared tunnel --url http://127.0.0.1:{port}`) | the first `https://` address it prints with no path |
 
 Payloads go through the tunnel provider's server. Bodies are kept up to 1 MB and the last 200 requests, in memory only. Closing the panel keeps listening (a green dot on the webhook icon); **■ stop**, closing the window or quitting stops the listener and the tunnel.
+
+## Port forwards
+
+⌘⇧F (or the cable icon in the status bar) lists the workspace's port forwards: a cluster service or a port behind `ssh` made reachable on `127.0.0.1`, for the services you run locally. **+ from cluster** picks a kube context, then lists its services' ports (`kubectl get svc -A`); each one you pick is added with its own port as the local one, or the next free port when that one is taken. **+ kubectl** and **+ ssh** add a blank one; click a row to edit it.
+
+| Kind | Runs |
+|---|---|
+| **kubectl** | `kubectl --context C -n N port-forward --address 127.0.0.1 svc/x LOCAL:REMOTE` |
+| **ssh** | `ssh -N -L 127.0.0.1:LOCAL:REMOTE_HOST:REMOTE HOST` (key or agent: no password prompt) |
+
+**▸** starts one, **▸ all** every complete one. It's up (green) once the local port answers. If it never comes up, the row shows why (an expired login, no VPN, a wrong name); once it has been up, it reconnects by itself when it drops (a pod restart), retrying after 1 s up to every 30 s. A port something else already listens on is reported with its owner instead. Contexts with `prod` in the name are marked ⚠. The list is machine-local (`portForwards` in `workspace-settings.yaml`, never in git); forwards keep running across workspaces and windows, and stop when Yuki quits.
 
 ## MCP
 

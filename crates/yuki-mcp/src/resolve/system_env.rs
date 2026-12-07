@@ -33,7 +33,7 @@ pub(super) const SETTINGS_FILE: &str = "workspace-settings.yaml";
 /// Lenient read of one field of the workspace's entry in
 /// `workspace-settings.yaml` (canonical schema:
 /// `src-tauri/src/commands/workspace/settings.rs`).
-fn setting<T: serde::de::DeserializeOwned>(
+pub fn setting<T: serde::de::DeserializeOwned>(
     workspace_id: &str,
     app_data_dir: &Path,
     key: &str,
@@ -178,7 +178,7 @@ pub fn client_cert_for(
 }
 
 /// Sets (`None`: removes) one field of the workspace's entry.
-fn set_setting(
+pub fn set_setting(
     workspace_id: &str,
     app_data_dir: &Path,
     key: &str,

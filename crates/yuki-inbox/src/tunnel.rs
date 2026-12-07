@@ -69,10 +69,30 @@ pub fn start(
     path: &str,
 ) -> io::Result<(Tunnel, UnboundedReceiver<TunnelEvent>)> {
     let line = format!("exec {}", command.replace("{port}", &port.to_string()));
+    spawn(rt, &["-c", &line], path)
+}
+
+/// Run `argv` as given, no shell parsing of it: the shell only looks `argv[0]`
+/// up on `path` and `exec`s it.
+pub fn run(
+    rt: &Handle,
+    argv: &[String],
+    path: &str,
+) -> io::Result<(Tunnel, UnboundedReceiver<TunnelEvent>)> {
+    let mut args = vec!["-c", r#"exec "$@""#, "sh"];
+    args.extend(argv.iter().map(String::as_str));
+    spawn(rt, &args, path)
+}
+
+fn spawn(
+    rt: &Handle,
+    sh_args: &[&str],
+    path: &str,
+) -> io::Result<(Tunnel, UnboundedReceiver<TunnelEvent>)> {
     let mut child = {
         let _guard = rt.enter();
         Command::new("/bin/sh")
-            .args(["-c", &line])
+            .args(sh_args)
             .env("PATH", path)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -264,6 +284,16 @@ mod tests {
         assert_eq!(
             next(&mut rx).await,
             TunnelEvent::Exited("boom on 4242".into())
+        );
+    }
+
+    #[tokio::test]
+    async fn run_passes_args_untouched() {
+        let argv = ["sh", "-c", "echo \"$1\" >&2; exit 1", "x", "a b; $HOME"].map(String::from);
+        let (_t, mut rx) = run(&Handle::current(), &argv, PATH).unwrap();
+        assert_eq!(
+            next(&mut rx).await,
+            TunnelEvent::Exited("a b; $HOME".into())
         );
     }
 

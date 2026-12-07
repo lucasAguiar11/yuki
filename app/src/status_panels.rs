@@ -8,14 +8,18 @@ use gpui_kit::component::{
 use gpui_kit::{prelude::FluentBuilder as _, *};
 
 use crate::{
-    inbox::Public, workspace::Yuki, OpenEnvs, ToggleEditor, ToggleGit, ToggleInbox, ToggleSidebar,
-    ToggleToolbox, ToggleVars,
+    forwards::{self, State},
+    inbox::Public,
+    workspace::Yuki,
+    OpenEnvs, ToggleEditor, ToggleForwards, ToggleGit, ToggleInbox, ToggleSidebar, ToggleToolbox,
+    ToggleVars,
 };
 
 /// Icon, open (`None` = not offered now), tooltip, what a click dispatches.
 type Item = (Icon, Option<bool>, String, Box<dyn Action>);
 
-/// `range` picks which of them (sidebar, request, vars, envs, git, tools, inbox).
+/// `range` picks which of them (sidebar, request, vars, envs, git, tools,
+/// inbox, forwards).
 pub fn render(yuki: &Yuki, range: std::ops::Range<usize>, cx: &App) -> impl IntoElement {
     let editor_open = yuki.active_editor().map(|e| e.read(cx).editor_open);
     let inbox_tip = match &yuki.inbox {
@@ -33,7 +37,24 @@ pub fn render(yuki: &Yuki, range: std::ops::Range<usize>, cx: &App) -> impl Into
             .into_owned()
         }
     };
-    let items: [Item; 7] = [
+    // Forwards run app-wide: the dot counts every workspace's.
+    let (up, trouble) = {
+        let runs = &forwards::entity(cx).read(cx).runs;
+        let up = runs.values().filter(|r| r.state == State::Up).count();
+        let trouble = runs.values().any(|r| {
+            matches!(
+                r.state,
+                State::Retrying(_) | State::Failed(_) | State::Busy(_)
+            )
+        });
+        (up, trouble)
+    };
+    let forwards_tip = if up == 0 {
+        t!("port forwards ⌘⇧F").into_owned()
+    } else {
+        t!("port forwards ⌘⇧F · %{n} up", n = up).into_owned()
+    };
+    let items: [Item; 8] = [
         (
             IconName::PanelLeft.into(),
             Some(yuki.sidebar),
@@ -77,6 +98,12 @@ pub fn render(yuki: &Yuki, range: std::ops::Range<usize>, cx: &App) -> impl Into
             inbox_tip,
             Box::new(ToggleInbox),
         ),
+        (
+            Icon::new(assets::IconName::Cable),
+            Some(yuki.forward_panel),
+            forwards_tip,
+            Box::new(ToggleForwards),
+        ),
     ];
     let theme = cx.theme();
     let (fg, muted, lit, radius, green) = (
@@ -87,6 +114,7 @@ pub fn render(yuki: &Yuki, range: std::ops::Range<usize>, cx: &App) -> impl Into
         theme.green,
     );
     let listening = yuki.inbox.is_some();
+    let yellow = theme.yellow;
     h_flex().gap_0p5().children(
         items
             .into_iter()
@@ -95,7 +123,12 @@ pub fn render(yuki: &Yuki, range: std::ops::Range<usize>, cx: &App) -> impl Into
             .filter_map(|(i, (icon, open, tip, action))| {
                 let open = open?;
                 let tip = SharedString::from(tip);
-                let dot = listening && i == 6;
+                let dot = match i {
+                    6 if listening => Some(green),
+                    7 if trouble => Some(yellow),
+                    7 if up > 0 => Some(green),
+                    _ => None,
+                };
                 Some(
                     div()
                         .id(("panel-icon", i))
@@ -107,7 +140,7 @@ pub fn render(yuki: &Yuki, range: std::ops::Range<usize>, cx: &App) -> impl Into
                         .when(open, |d| d.bg(lit))
                         .hover(move |s| s.text_color(fg))
                         .child(icon.xsmall())
-                        .when(dot, |d| {
+                        .when_some(dot, |d, color| {
                             d.child(
                                 div()
                                     .absolute()
@@ -115,7 +148,7 @@ pub fn render(yuki: &Yuki, range: std::ops::Range<usize>, cx: &App) -> impl Into
                                     .right_0()
                                     .size(px(5.))
                                     .rounded_full()
-                                    .bg(green),
+                                    .bg(color),
                             )
                         })
                         .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))

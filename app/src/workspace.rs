@@ -54,6 +54,9 @@ pub struct Yuki {
     /// The inbox panel shown; listening (`inbox`) outlives it.
     pub(crate) inbox_panel: bool,
     pub(crate) inbox: Option<crate::inbox::Inbox>,
+    /// The port forwards panel shown (they run app-wide, `forwards.rs`).
+    pub(crate) forward_panel: bool,
+    pub(crate) forward_edit: Option<crate::forward_edit::ForwardEdit>,
     pub git: Git,
     /// Show secret values in the variables panel.
     pub reveal: bool,
@@ -79,6 +82,8 @@ pub struct Yuki {
     /// Window activation → `check_clipboard`; apart from `_subs`, which a
     /// workspace switch clears.
     _activation: Option<Subscription>,
+    /// Forwards change state → redraw (and a picker waiting on services).
+    _forwards: Option<Subscription>,
     /// Workspace this window was opened for; taken by the first list load.
     start_ws: Option<String>,
     pub(crate) _subs: Vec<Subscription>,
@@ -116,6 +121,8 @@ impl Yuki {
             toolbox: None,
             inbox_panel: false,
             inbox: None,
+            forward_panel: false,
+            forward_edit: None,
             git: Git::default(),
             reveal: false,
             env: None,
@@ -131,6 +138,7 @@ impl Yuki {
             mcp: Some(*mcp.clients.borrow()),
             clip_curl: None,
             _activation: None,
+            _forwards: None,
             start_ws,
             _subs: vec![],
         };
@@ -147,6 +155,11 @@ impl Yuki {
                     crate::windows::reload(ws.id.clone(), cx);
                 }
             }
+        }));
+        let fw = crate::forwards::entity(cx);
+        this._forwards = Some(cx.observe_in(&fw, window, |this, _, window, cx| {
+            this.refresh_pending_palette(window, cx);
+            cx.notify();
         }));
         let weak = cx.entity().downgrade();
         window.on_window_should_close(cx, move |_, cx| {
@@ -344,9 +357,14 @@ impl Yuki {
         let s = cx.global::<Session>();
         let (sidebar_w, panel_w) = (px(s.sidebar_width), px(s.panel_width));
         let side = self.sidebar;
-        let right_on =
-            self.vars_panel || self.git_panel || self.toolbox.is_some() || self.inbox_panel;
-        let right = if self.inbox_panel {
+        let right_on = self.vars_panel
+            || self.git_panel
+            || self.toolbox.is_some()
+            || self.inbox_panel
+            || self.forward_panel;
+        let right = if self.forward_panel {
+            5
+        } else if self.inbox_panel {
             4
         } else if self.toolbox.is_some() {
             3
@@ -393,7 +411,9 @@ impl Yuki {
                 .child(center),
         );
         if right_on {
-            let panel = if self.inbox_panel {
+            let panel = if self.forward_panel {
+                crate::forward_panel::render(self, cx).into_any_element()
+            } else if self.inbox_panel {
                 crate::inbox_panel::render(self, cx).into_any_element()
             } else if self.toolbox.is_some() {
                 crate::toolbox_panel::render(self, cx).into_any_element()
@@ -441,6 +461,7 @@ impl Render for Yuki {
             .map(|el| crate::transfer_ui::on_actions(el, cx))
             .map(|el| crate::toolbox_panel::on_actions(el, cx))
             .map(|el| crate::inbox_panel::on_actions(el, cx))
+            .map(|el| crate::forward_panel::on_actions(el, cx))
             .on_action(cx.listener(|this, _: &OpenWorkspaceInWindow, window, cx| {
                 this.open_palette(Kind::NewWindow, window, cx)
             }))
@@ -459,6 +480,7 @@ impl Render for Yuki {
                 this.git_panel = false;
                 this.toolbox = None;
                 this.inbox_panel = false;
+                this.forward_panel = false;
                 cx.notify();
             }))
             .on_action(cx.listener(|this, _: &ToggleGit, _, cx| {
@@ -466,6 +488,7 @@ impl Render for Yuki {
                 this.vars_panel = false;
                 this.toolbox = None;
                 this.inbox_panel = false;
+                this.forward_panel = false;
                 this.refresh_git(cx);
                 cx.notify();
             }))

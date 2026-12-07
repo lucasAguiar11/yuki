@@ -23,6 +23,7 @@ pub(crate) fn on_actions(el: Div, cx: &mut Context<Yuki>) -> Div {
         this.vars_panel = false;
         this.git_panel = false;
         this.toolbox = None;
+        this.forward_panel = false;
         cx.notify();
     }))
 }

@@ -1,3 +1,9 @@
+### v0.26.0
+
+##### Features
+
+- New logo with Yuki's mask and a >_ muzzle
+
 ### v0.25.0
 
 ##### Features

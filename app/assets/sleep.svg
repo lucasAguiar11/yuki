@@ -1,20 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="76 36 400 400">
-  <!-- Yuki asleep: the response panel's empty state. Head and fur are logo.svg's;
-       the outline is muted.foreground so the black ears hold on the dark panel. -->
-  <defs>
-    <path id="head" d="M140 86 C130 150 116 206 118 258 C120 338 184 400 256 404 C328 400 392 338 394 258 C396 206 382 150 372 86 C344 110 320 134 302 154 Q256 142 210 154 C192 134 168 110 140 86 Z"/>
-    <clipPath id="fur"><use href="#head"/></clipPath>
-  </defs>
-  <use href="#head" fill="#e4e5e8"/>
-  <g clip-path="url(#fur)" fill="#0c0d10">
-    <path d="M100 60 L248 60 L246 140 C240 190 226 230 214 262 C200 300 170 316 120 318 Z"/>
-    <path d="M412 60 L264 60 L266 140 C272 190 286 230 298 262 C312 300 342 316 392 318 Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 -64 576 576">
+  <!-- Yuki asleep: logo.svg with closed eyes; the z is muted.foreground. -->
+  <rect width="512" height="512" rx="114" fill="#e4e5e8"/>
+  <g transform="translate(256 262) scale(1.62) translate(-128 -133)">
+    <path d="M56 54 L112 98 C120 118 120 146 112 166 C104 184 84 192 60 190 C44 188 36 176 34 164 C34 126 44 90 56 54 Z" fill="#17181c"/>
+    <path d="M200 54 L144 98 C170 110 190 130 194 178 C210 176 218 170 222 164 C222 126 212 90 200 54 Z" fill="#17181c"/>
+    <path d="M74 150 Q86 160 98 150" fill="none" stroke="#e4e5e8" stroke-width="7" stroke-linecap="round"/>
+    <path d="M156 150 Q168 160 180 150" fill="none" stroke="#17181c" stroke-width="7" stroke-linecap="round"/>
+    <path d="M112 186 L126 196 L112 206" fill="none" stroke="#17181c" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M134 208 L150 208" fill="none" stroke="#17181c" stroke-width="9" stroke-linecap="round"/>
   </g>
-  <use href="#head" fill="none" stroke="#9a9ea6" stroke-width="20" stroke-linejoin="round"/>
-  <g fill="none" stroke="#9a9ea6" stroke-width="16" stroke-linecap="round">
-    <path d="M166 258 Q188 276 210 258"/>
-    <path d="M302 258 Q324 276 346 258"/>
-  </g>
-  <path d="M240 318 L272 318 L256 338 Z" fill="#f08a8a" stroke="#f08a8a" stroke-width="14" stroke-linejoin="round"/>
-  <path d="M404 68 H436 L404 104 H436" fill="none" stroke="#9a9ea6" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M500 -40 H548 L500 14 H548" fill="none" stroke="#9a9ea6" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

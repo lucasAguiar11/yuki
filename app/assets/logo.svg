@@ -1,25 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 512 512">
-  <!-- Yuki as she is: white face, black over ears and eyes, between JSON braces.
-       Colors are yuki-console theme tokens: foreground (tile), background (ink),
-       warning (eyes), danger (nose). -->
+  <title>Yuki</title>
+  <!-- Yuki's real mask (asymmetric, the white face is the tile) with the >_ prompt as muzzle.
+       Colors are yuki-console tokens: foreground (tile), background (ink). -->
   <rect width="512" height="512" rx="114" fill="#e4e5e8"/>
-  <defs>
-    <path id="head" d="M140 86 C130 150 116 206 118 258 C120 338 184 400 256 404 C328 400 392 338 394 258 C396 206 382 150 372 86 C344 110 320 134 302 154 Q256 142 210 154 C192 134 168 110 140 86 Z"/>
-    <clipPath id="fur"><use href="#head"/></clipPath>
-  </defs>
-  <g fill="none" stroke="#17181c" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M156 112 C116 112 124 160 124 200 C124 236 116 256 88 256 C116 256 124 276 124 312 C124 352 116 400 156 400"/>
-    <path d="M356 112 C396 112 388 160 388 200 C388 236 396 256 424 256 C396 256 388 276 388 312 C388 352 396 400 356 400"/>
-  </g>
-  <g transform="translate(256 262) scale(0.76) translate(-256 -246)">
-    <use href="#head" fill="#e4e5e8"/>
-    <g clip-path="url(#fur)" fill="#0c0d10">
-      <path d="M100 60 L248 60 L246 140 C240 190 226 230 214 262 C200 300 170 316 120 318 Z"/>
-      <path d="M412 60 L264 60 L266 140 C272 190 286 230 298 262 C312 300 342 316 392 318 Z"/>
-    </g>
-    <use href="#head" fill="none" stroke="#17181c" stroke-width="14" stroke-linejoin="round"/>
-    <ellipse cx="190" cy="262" rx="15" ry="24" fill="#e0b97a"/>
-    <ellipse cx="322" cy="262" rx="15" ry="24" fill="#e0b97a"/>
-    <path d="M240 318 L272 318 L256 338 Z" fill="#f08a8a" stroke="#f08a8a" stroke-width="14" stroke-linejoin="round"/>
+  <g transform="translate(256 256) scale(1.62) translate(-128 -133)">
+    <path fill-rule="evenodd" d="M56 54 L112 98 C120 118 120 146 112 166 C104 184 84 192 60 190 C44 188 36 176 34 164 C34 126 44 90 56 54 Z M86 133 C95 133 99 142 99 150 C99 158 95 167 86 167 C77 167 73 158 73 150 C73 142 77 133 86 133 Z" fill="#17181c"/>
+    <path d="M200 54 L144 98 C170 110 190 130 194 178 C210 176 218 170 222 164 C222 126 212 90 200 54 Z" fill="#17181c"/>
+    <path d="M168 133 C177 133 181 142 181 150 C181 158 177 167 168 167 C159 167 155 158 155 150 C155 142 159 133 168 133 Z" fill="#17181c"/>
+    <path d="M112 186 L126 196 L112 206" fill="none" stroke="#17181c" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M134 208 L150 208" fill="none" stroke="#17181c" stroke-width="9" stroke-linecap="round"/>
   </g>
 </svg>

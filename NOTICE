@@ -33,8 +33,9 @@ inline tokens in its code editor; each change is marked `yuki:`.
 
 Theme palettes
 --------------
-app/themes/classics.json maps the published color palettes of Dracula,
-Nord, Atom One Dark, Tokyo Night, Gruvbox, Catppuccin, GitHub Primer and
-Solarized (each under the MIT License, by their respective authors) onto
-Yuki's theme keys. The theme names refer to those projects; Yuki is not
-affiliated with them.
+app/themes/classics.json maps the published color palettes of Dracula, Nord,
+Atom One Dark, Tokyo Night, Gruvbox, Catppuccin, GitHub Primer, Solarized,
+Vesper and Cursor Dark (as repackaged at github.com/CedricVerlinden/cursor-dark),
+each under the MIT License by its authors, and of the CodeSandbox VS Code theme
+(Apache-2.0), onto Yuki's theme keys. The theme names refer to those projects;
+Yuki is not affiliated with them.

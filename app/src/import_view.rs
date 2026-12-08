@@ -25,6 +25,9 @@ pub struct ImportScreen {
     pub(crate) backend: Arc<Backend>,
     pub(crate) format: ImportFormat,
     content: Arc<String>,
+    /// Environment-only files picked with the collection; imported after it,
+    /// into the same workspace.
+    pub(crate) env_files: Arc<Vec<(ImportFormat, String)>>,
     pub(crate) preview: ImportPreview,
     /// Selected request ids (preview's positional ids).
     pub(crate) checked: HashSet<String>,
@@ -73,12 +76,10 @@ fn ids(node: &ImportNode) -> Vec<String> {
 }
 
 impl ImportScreen {
-    #[allow(clippy::too_many_arguments)]
     pub fn new(
         backend: Arc<Backend>,
-        format: ImportFormat,
-        content: String,
-        preview: ImportPreview,
+        (format, content, preview): (ImportFormat, String, ImportPreview),
+        env_files: Vec<(ImportFormat, String)>,
         workspaces: Vec<Workspace>,
         current: Option<&str>,
         window: &mut Window,
@@ -117,14 +118,17 @@ impl ImportScreen {
                     this.load_folders(window, cx);
                 }
             });
+        // Environments alone belong in a workspace that already exists.
+        let existing = preview.tree.is_empty() && !workspaces.is_empty();
         let mut this = Self {
             backend,
             format,
             content: Arc::new(content),
+            env_files: Arc::new(env_files),
             preview,
             checked: all.into_iter().collect(),
             workspaces,
-            existing: false,
+            existing,
             name,
             ws,
             folder,
@@ -155,11 +159,10 @@ impl ImportScreen {
         !ids.is_empty() && ids.iter().all(|id| self.checked.contains(id))
     }
 
-    /// Something selected, or a variables-only file (Postman/Insomnia environment).
+    /// Something selected, or environments to bring (environment files, or a
+    /// collection's own with every request unchecked).
     pub(crate) fn can_import(&self) -> bool {
-        !self.busy
-            && (!self.checked.is_empty()
-                || (self.preview.tree.is_empty() && self.preview.variable_count > 0))
+        !self.busy && (!self.checked.is_empty() || !self.preview.environments.is_empty())
     }
 
     pub(crate) fn confirm(&mut self, cx: &mut Context<Self>) {
@@ -189,12 +192,21 @@ impl ImportScreen {
         };
         let selected: Vec<String> = self.checked.iter().cloned().collect();
         let (backend, format, content) = (self.backend.clone(), self.format, self.content.clone());
+        let env_files = self.env_files.clone();
         self.busy = true;
         cx.notify();
-        let task =
-            cx.background_spawn(
-                async move { backend.import(format, &content, Some(&selected), &dest) },
-            );
+        let task = cx.background_spawn(async move {
+            let mut done = backend.import(format, &content, Some(&selected), &dest)?;
+            let into = Dest::Existing {
+                ws_id: done.workspace.id.clone(),
+                folder: None,
+            };
+            for (format, content) in env_files.iter() {
+                let env = backend.import(*format, content, None, &into)?;
+                done.warnings.extend(env.warnings);
+            }
+            Ok::<_, yuki_core::YukiError>(done)
+        });
         cx.spawn(async move |this, cx| {
             let result = task.await;
             _ = this.update(cx, |this, cx| {

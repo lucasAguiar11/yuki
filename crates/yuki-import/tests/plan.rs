@@ -215,6 +215,7 @@ fn voleeo_preview() {
     assert_eq!(alpha.children[0].children[0].kind, "request");
     assert_eq!(alpha.children[1].name, "Ping");
     assert_eq!(pv.tree[1].children[0].children[0].name, "List orders");
-    assert_eq!(pv.variable_count, 2);
+    let vars: u32 = pv.environments.iter().map(|(_, n)| n).sum();
+    assert_eq!(vars, 2);
     assert_eq!(pv.warnings.len(), 1);
 }

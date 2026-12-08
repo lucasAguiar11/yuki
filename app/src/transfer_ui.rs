@@ -7,6 +7,7 @@ use crate::{
     export_view::ExportScreen, import_view::ImportScreen, transfer::TransferEvent, workspace::Yuki,
     CloseTransfer, ExportWorkspace, ImportCollection,
 };
+use yuki_import::{ImportFormat, ImportPreview};
 
 pub(crate) fn on_actions(el: Div, cx: &mut Context<Yuki>) -> Div {
     el.on_action(
@@ -21,28 +22,48 @@ impl Yuki {
         let paths = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,
-            multiple: false,
+            multiple: true,
             prompt: Some(t!("import").into_owned().into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(paths))) = paths.await else {
                 return;
             };
-            let Some(path) = paths.into_iter().next() else {
+            if paths.is_empty() {
                 return;
-            };
+            }
+            // One collection plus any number of environment files (Postman
+            // exports each environment on its own); those ride along.
             let read = cx.background_spawn(async move {
-                let content = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
-                let format = yuki_import::detect_format(&content).ok_or_else(|| {
-                    t!("unknown format — Voleeo, Yaak, Postman, Insomnia, OpenAPI or Bruno")
-                        .into_owned()
-                })?;
-                let preview = yuki_import::preview(format, &content).map_err(|e| e.to_string())?;
-                Ok::<_, String>((format, content, preview))
+                let (mut main, mut envs) = (None, vec![]);
+                for path in paths {
+                    let file = read_import(&path).map_err(|e| {
+                        format!("{}: {e}", path.file_name().unwrap_or_default().display())
+                    })?;
+                    if file.2.tree.is_empty() {
+                        envs.push(file);
+                    } else if main.replace(file).is_some() {
+                        return Err(t!(
+                            "one collection per import — the other files must be environments"
+                        )
+                        .into_owned());
+                    }
+                }
+                let mut main = main.unwrap_or_else(|| envs.remove(0));
+                // The screen lists every file's environments and warnings.
+                let envs: Vec<_> = envs
+                    .into_iter()
+                    .map(|(f, c, p)| {
+                        main.2.environments.extend(p.environments);
+                        main.2.warnings.extend(p.warnings);
+                        (f, c)
+                    })
+                    .collect();
+                Ok((main, envs))
             });
             let result = read.await;
             _ = this.update_in(cx, |this, window, cx| match result {
-                Ok((format, content, preview)) => {
+                Ok(((format, content, preview), env_files)) => {
                     let (workspaces, current) = (
                         this.workspaces.clone(),
                         this.ws.as_ref().map(|w| w.id.clone()),
@@ -51,9 +72,8 @@ impl Yuki {
                     let screen = cx.new(|cx| {
                         ImportScreen::new(
                             backend,
-                            format,
-                            content,
-                            preview,
+                            (format, content, preview),
+                            env_files,
                             workspaces,
                             current.as_deref(),
                             window,
@@ -179,4 +199,13 @@ impl Yuki {
         })
         .detach();
     }
+}
+
+fn read_import(path: &std::path::Path) -> Result<(ImportFormat, String, ImportPreview), String> {
+    let content = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let format = yuki_import::detect_format(&content).ok_or_else(|| {
+        t!("unknown format — Voleeo, Yaak, Postman, Insomnia, OpenAPI or Bruno").into_owned()
+    })?;
+    let preview = yuki_import::preview(format, &content).map_err(|e| e.to_string())?;
+    Ok((format, content, preview))
 }

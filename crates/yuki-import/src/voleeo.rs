@@ -88,12 +88,15 @@ pub fn preview(content: &str) -> Result<ImportPreview, ImportError> {
             tree.push(folder_node(i.to_string(), &w.workspace.name, kids));
         }
     }
-    let variable_count = b
+    let environments = b
         .workspaces
         .iter()
         .flat_map(|w| &w.environments)
-        .map(|e| e.variables.len())
-        .sum::<usize>() as u32;
+        .map(|e| {
+            let name = if e.id == "global" { "global" } else { &e.name };
+            (name.to_string(), e.variables.len() as u32)
+        })
+        .collect();
     Ok(ImportPreview {
         format: ImportFormat::Voleeo,
         format_version: Some(b.voleeo_bundle.clone()),
@@ -102,7 +105,7 @@ pub fn preview(content: &str) -> Result<ImportPreview, ImportError> {
             _ => "Voleeo bundle".into(),
         },
         tree,
-        variable_count,
+        environments,
         warnings: version_warning(&b)
             .into_iter()
             .chain(b.workspaces.iter().filter_map(dns_warning))

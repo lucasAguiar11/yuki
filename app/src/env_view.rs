@@ -9,7 +9,7 @@ use gpui_kit::{prelude::FluentBuilder as _, *};
 
 use crate::{
     env_screen::{EnvScreen, Naming},
-    ui, CloseEnvs, FocusNext, FocusPrev,
+    ui, CloseEnvs, FocusNext, FocusPrev, ImportCollection,
 };
 
 impl Render for EnvScreen {
@@ -103,6 +103,21 @@ impl EnvScreen {
             )
             .children(rows.collect::<Vec<_>>())
             .child(new_env)
+            .child(
+                div()
+                    .id("env-import")
+                    .h(px(28.))
+                    .px_3()
+                    .flex()
+                    .items_center()
+                    .cursor_pointer()
+                    .text_color(muted)
+                    .hover(move |s| s.text_color(fg))
+                    .child(t!("+ import environments…"))
+                    .on_click(|_, window, cx| {
+                        window.dispatch_action(Box::new(ImportCollection), cx)
+                    }),
+            )
     }
 
     fn render_vars(&self, cx: &mut Context<Self>) -> impl IntoElement {

@@ -70,6 +70,7 @@ impl Render for ImportScreen {
         self.rows(&self.preview.tree.clone(), 0, &mut rows, cx);
         let mut total = vec![];
         requests(&self.preview.tree, &mut total);
+        let has_items = !total.is_empty();
         let (fg, muted, red, border, active_bg, hover_bg) = {
             let t = cx.theme();
             (
@@ -113,7 +114,10 @@ impl Render for ImportScreen {
             h_flex()
                 .gap_2()
                 .child(div().w(px(200.)).child(Select::new(&self.ws).small()))
-                .child(div().w(px(320.)).child(Select::new(&self.folder).small()))
+                // Environments alone have no folder to land in.
+                .when(has_items, |s| {
+                    s.child(div().w(px(320.)).child(Select::new(&self.folder).small()))
+                })
                 .into_any_element()
         } else {
             div()
@@ -162,7 +166,7 @@ impl Render for ImportScreen {
             .warnings
             .iter()
             .map(|w| div().text_xs().text_color(muted).child(format!("· {w}")));
-        let title = format!(
+        let mut title = format!(
             "{} · {}{}",
             t!("import"),
             format_label(self.format),
@@ -172,6 +176,18 @@ impl Render for ImportScreen {
                 .map(|v| format!(" {v}"))
                 .unwrap_or_default()
         );
+        if !self.env_files.is_empty() {
+            title += &format!(" {}", t!("+%{n} files", n = self.env_files.len()));
+        }
+        let faint = ui::faint(cx);
+        let envs = self.preview.environments.iter().map(|(name, n)| {
+            h_flex()
+                .w(px(200.))
+                .h(px(22.))
+                .gap_3()
+                .child(div().flex_1().truncate().text_color(fg).child(name.clone()))
+                .child(div().text_xs().text_color(faint).child(n.to_string()))
+        });
         v_flex()
             .size_full()
             .key_context("Transfer")
@@ -216,6 +232,14 @@ impl Render for ImportScreen {
                         None,
                         cx,
                     ))
+                    .when(!self.preview.environments.is_empty(), |s| {
+                        s.child(field(
+                            t!("environments").into_owned(),
+                            v_flex().children(envs),
+                            None,
+                            cx,
+                        ))
+                    })
                     .when(!self.preview.warnings.is_empty(), |s| {
                         s.child(field(
                             t!("warnings").into_owned(),
@@ -224,7 +248,9 @@ impl Render for ImportScreen {
                             cx,
                         ))
                     })
-                    .child(field(t!("items").into_owned(), select_all, None, cx)),
+                    .when(has_items, |s| {
+                        s.child(field(t!("items").into_owned(), select_all, None, cx))
+                    }),
             )
             .child(
                 v_flex()
@@ -232,10 +258,9 @@ impl Render for ImportScreen {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .border_t_1()
+                    .when(has_items, |s| s.border_t_1().py_1())
                     .border_b_1()
                     .border_color(border)
-                    .py_1()
                     .children(rows),
             )
             .child(

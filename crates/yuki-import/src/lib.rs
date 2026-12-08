@@ -75,12 +75,15 @@ pub fn preview(format: ImportFormat, content: &str) -> Result<ImportPreview, Imp
         format_version: col.version.clone(),
         suggested_name: col.name.clone(),
         tree: preview_nodes(&col.items),
-        variable_count: (col.variables.len()
-            + col
-                .environments
-                .iter()
-                .map(|e| e.variables.len())
-                .sum::<usize>()) as u32,
+        environments: (!col.variables.is_empty())
+            .then(|| ("global".to_string(), col.variables.len() as u32))
+            .into_iter()
+            .chain(
+                col.environments
+                    .iter()
+                    .map(|e| (e.name.clone(), e.variables.len() as u32)),
+            )
+            .collect(),
         warnings: col.warnings.clone(),
     })
 }
@@ -104,7 +107,9 @@ pub struct ImportPreview {
     pub format_version: Option<String>,
     pub suggested_name: String,
     pub tree: Vec<ImportNode>,
-    pub variable_count: u32,
+    /// What lands in environments: `(name, variable count)`; "global" is the
+    /// collection's own variables, merged into the Global env.
+    pub environments: Vec<(String, u32)>,
     pub warnings: Vec<String>,
 }
 

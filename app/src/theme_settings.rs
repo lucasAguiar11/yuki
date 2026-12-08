@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use gpui_kit::component::{
     color_picker::{ColorPickerEvent, ColorPickerState},
     input::{InputEvent, InputState},
+    slider::{SliderEvent, SliderState},
     ActiveTheme as _, ThemeConfig, ThemeMode,
 };
 use gpui_kit::*;
@@ -45,6 +46,8 @@ pub struct ThemeSection {
     pub selected: Option<Vec<String>>,
     pub hex: Entity<InputState>,
     pub picker: Entity<ColorPickerState>,
+    /// Glass, 0 (off) to `GLASS_MAX` percent.
+    pub glass: Entity<SliderState>,
     pub rename: Option<Entity<InputState>>,
     pub error: SharedString,
     save: Option<Task<()>>,
@@ -67,10 +70,21 @@ pub fn color_of(hex: &str) -> Option<Hsla> {
         .map(Hsla::from)
 }
 
+/// Past this the content behind competes with the text.
+const GLASS_MAX: f32 = 70.;
+
 impl ThemeSection {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let hex = cx.new(|cx| InputState::new(window, cx).placeholder("#rrggbb"));
         let picker = cx.new(|cx| ColorPickerState::new(window, cx));
+        let glass_now = cx.global::<Prefs>().glass.unwrap_or(0) as f32;
+        let glass = cx.new(|_| {
+            SliderState::new()
+                .min(0.)
+                .max(GLASS_MAX)
+                .step(1.)
+                .default_value(glass_now)
+        });
         let _subs = vec![
             cx.subscribe_in(&hex, window, |this, input, ev: &InputEvent, window, cx| {
                 if let InputEvent::Change = ev {
@@ -94,6 +108,16 @@ impl ThemeSection {
                     }
                 },
             ),
+            // Live while dragging, saved on release.
+            cx.subscribe(&glass, |this, _, ev: &SliderEvent, cx| {
+                let (SliderEvent::Change(v) | SliderEvent::Release(v)) = ev;
+                let pct = v.start().round() as u8;
+                this.set_glass(
+                    (pct > 0).then_some(pct),
+                    matches!(ev, SliderEvent::Release(_)),
+                    cx,
+                );
+            }),
             // Another window or the folder changed the list.
             cx.observe_global_in::<Themes>(window, |this, window, cx| this.sync(window, cx)),
         ];
@@ -103,6 +127,7 @@ impl ThemeSection {
             selected: None,
             hex,
             picker,
+            glass,
             rename: None,
             error: "".into(),
             save: None,
@@ -148,6 +173,19 @@ impl ThemeSection {
             p.clone()
         };
         self.applied(prefs, cx);
+    }
+
+    pub fn set_glass(&mut self, glass: Option<u8>, save: bool, cx: &mut Context<Self>) {
+        let p = cx.global_mut::<Prefs>();
+        let changed = p.glass != glass;
+        p.glass = glass;
+        let prefs = p.clone();
+        if save {
+            self.applied(prefs, cx);
+        } else if changed {
+            themes::apply(cx);
+            cx.notify();
+        }
     }
 
     /// Apply, save prefs; `sync` follows on the next render.

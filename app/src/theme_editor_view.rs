@@ -8,6 +8,7 @@ use gpui_kit::component::{
     dialog::AlertDialog,
     h_flex,
     input::{Input, InputEvent},
+    slider::Slider,
     v_flex, ActiveTheme as _, Sizable as _, ThemeMode, WindowExt as _,
 };
 use gpui_kit::{prelude::FluentBuilder as _, *};
@@ -382,7 +383,25 @@ impl Render for ThemeSection {
             let cards = self.cards(ThemeMode::Light, cx);
             body = body.child(field(t!("light theme").into_owned(), cards, None, cx));
         }
-        body.children(self.colors(cx)).child(field(
+        let glass = match cx.global::<Prefs>().glass {
+            Some(pct) => format!("{pct}%"),
+            None => t!("off").into_owned(),
+        };
+        body.child(field(
+            t!("glass").into_owned(),
+            h_flex()
+                .gap_3()
+                .child(Slider::new(&self.glass).w(px(240.)))
+                .child(
+                    div()
+                        .font_family(cx.theme().mono_font_family.clone())
+                        .child(glass),
+                ),
+            Some(t!("the blurred desktop shows through the window, under any theme").into_owned()),
+            cx,
+        ))
+        .children(self.colors(cx))
+        .child(field(
             t!("theme files").into_owned(),
             folder,
             Some(hint),

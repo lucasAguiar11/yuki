@@ -10,12 +10,13 @@ use std::{
     time::SystemTime,
 };
 
-use gpui_kit::component::{Theme, ThemeConfig, ThemeMode, ThemeSet};
+use gpui_kit::component::{ActiveTheme as _, Theme, ThemeConfig, ThemeMode, ThemeSet};
 use gpui_kit::*;
 
 use crate::{
     backend,
     prefs::{Appearance, Prefs},
+    theme_settings::{color_of, hex_of},
 };
 
 /// Yuki's own themes, then the classics (well-known palettes mapped onto the
@@ -157,13 +158,17 @@ pub fn init(cx: &mut App) {
     Theme::change(ThemeMode::Dark, None, cx);
 }
 
-/// The prefs' themes and mode, then the font prefs over them.
+/// The prefs' themes (under the glass pref) and mode, then the font prefs over them.
 pub fn apply(cx: &mut App) {
     let prefs = cx.global::<Prefs>().clone();
     let list = &cx.global::<Themes>().list;
-    let dark = pick(list, ThemeMode::Dark, prefs.dark_theme.as_deref()).map(|e| e.config.clone());
-    let light =
-        pick(list, ThemeMode::Light, prefs.light_theme.as_deref()).map(|e| e.config.clone());
+    let pick = |mode, name: &Option<String>| {
+        pick(list, mode, name.as_deref()).map(|e| glassy(&e.config, prefs.glass))
+    };
+    let (dark, light) = (
+        pick(ThemeMode::Dark, &prefs.dark_theme),
+        pick(ThemeMode::Light, &prefs.light_theme),
+    );
     let mode = mode(prefs.theme_mode, cx);
     let theme = Theme::global_mut(cx);
     if let Some(dark) = dark {
@@ -174,6 +179,60 @@ pub fn apply(cx: &mut App) {
     }
     Theme::change(mode, None, cx);
     prefs.apply(cx);
+    // Deferred: a theme picked in a window runs inside that window's update,
+    // which can't be updated again until it returns.
+    cx.defer(|cx| {
+        let backdrop = backdrop(cx);
+        for window in cx.windows() {
+            _ = window.update(cx, |_, window, _| {
+                window.set_background_appearance(backdrop)
+            });
+        }
+    });
+}
+
+/// Glass over a theme: its background lets `glass`% through, and the bars,
+/// tabs, lists and code editors show that one background (layers would add up
+/// to opaque again).
+fn glassy(config: &Rc<ThemeConfig>, glass: Option<u8>) -> Rc<ThemeConfig> {
+    let Some(glass) = glass else {
+        return config.clone();
+    };
+    let mut c = (**config).clone();
+    let colors = &mut c.colors;
+    let with_alpha = |a: f32| {
+        let bg = colors.background.as_deref().and_then(color_of)?;
+        Some(hex_of(Hsla { a, ..bg }).into())
+    };
+    let (background, tab_active) = (with_alpha(1. - glass as f32 / 100.), with_alpha(0.4));
+    colors.background = background.or(colors.background.take());
+    colors.tab_active = tab_active.or(colors.tab_active.take());
+    for slot in [
+        &mut colors.sidebar,
+        &mut colors.title_bar,
+        &mut colors.status_bar,
+        &mut colors.tab,
+        &mut colors.tab_bar,
+        &mut colors.list,
+        &mut colors.list_even,
+        &mut colors.list_head,
+    ] {
+        *slot = Some("#00000000".into());
+    }
+    if let Some(h) = c.highlight.as_mut() {
+        h.editor_background = Some(transparent_black());
+    }
+    Rc::new(c)
+}
+
+/// A theme whose background lets some through (glass) gets the desktop
+/// blurred behind the window; the others stay opaque.
+pub fn backdrop(cx: &App) -> WindowBackgroundAppearance {
+    if cx.theme().background.a < 1. {
+        WindowBackgroundAppearance::Blurred
+    } else {
+        WindowBackgroundAppearance::Opaque
+    }
 }
 
 /// Window focus: re-read the folder off the UI thread if it changed.
@@ -216,7 +275,7 @@ mod tests {
     use gpui_kit::component::ThemeMode;
     use serde_json::Value;
 
-    use super::{build, bundled, pick, read, BUNDLED};
+    use super::{build, bundled, glassy, pick, read, BUNDLED};
 
     fn user(name: &str, mode: &str) -> (gpui_kit::component::ThemeConfig, PathBuf) {
         let json = format!(r#"{{ "name": "{name}", "mode": "{mode}", "colors": {{}} }}"#);
@@ -237,10 +296,24 @@ mod tests {
             ],
         );
         let names: Vec<_> = list.iter().map(|e| e.config.name.to_string()).collect();
-        assert_eq!(names[..3], ["Yuki Console", "Yuki OLED", "Yuki Paper"]);
+        assert_eq!(names[..2], ["Yuki Console", "Yuki OLED"]);
         assert_eq!(names[names.len() - 2..], ["Abyss", "zed"]);
         assert_eq!(names.iter().filter(|n| *n == "Yuki Console").count(), 1);
         assert!(list[0].path.is_none(), "the bundled one wins its name");
+    }
+
+    #[test]
+    fn glass_sets_the_background_alpha_and_clears_the_layers_over_it() {
+        let console = std::rc::Rc::new(bundled().swap_remove(0));
+        let glass = glassy(&console, Some(30));
+        assert_eq!(glass.colors.background.as_deref(), Some("#17181cb3"));
+        assert_eq!(glass.colors.sidebar.as_deref(), Some("#00000000"));
+        assert_eq!(glass.colors.tab_active.as_deref(), Some("#17181c66"));
+        let off = glassy(&console, None);
+        assert!(
+            std::rc::Rc::ptr_eq(&off, &console),
+            "off leaves the theme as is"
+        );
     }
 
     #[test]

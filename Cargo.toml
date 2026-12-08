@@ -42,6 +42,8 @@ git2 = { version = "0.21", default-features = false, features = ["vendored-libgi
 opt-level = 3
 
 # gpui-base 0.7.1 with inline tokens enabled in the code editor (`{{ }}` chips
-# in request bodies). Changes are marked `yuki:`; drop once upstream has them.
+# in request bodies); gpui-pre-macos 0.3.8 with a real frosted blur behind a
+# window (glass themes). Changes are marked `yuki:`; drop once upstream has them.
 [patch.crates-io]
 gpui-base = { path = "vendor/gpui-base" }
+gpui-pre-macos = { path = "vendor/gpui-pre-macos" }

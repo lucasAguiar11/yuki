@@ -147,7 +147,7 @@ impl Render for RequestEditor {
                 .into_any_element(),
         };
         let popup = complete_view::render(self, window, cx);
-        let root = v_flex().size_full().bg(cx.theme().background);
+        let root = v_flex().size_full();
         complete_view::keys(root, popup.is_some(), cx)
             .map(|s| match self.render_past_bar(cx) {
                 Some(bar) => s.child(bar),

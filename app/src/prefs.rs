@@ -55,6 +55,10 @@ pub struct Prefs {
     pub dark_theme: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub light_theme: Option<String>,
+    /// How much of the window lets the blurred desktop through, in percent,
+    /// over any theme (`themes::glassy`); `None` = off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glass: Option<u8>,
 }
 
 impl Global for Prefs {}
@@ -161,6 +165,7 @@ impl Prefs {
             theme_mode: prefs.theme_mode,
             dark_theme: prefs.dark_theme.take(),
             light_theme: prefs.light_theme.take(),
+            glass: prefs.glass,
             ..Prefs::default()
         };
         let prefs = prefs.clone();

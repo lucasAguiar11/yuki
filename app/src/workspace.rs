@@ -147,6 +147,7 @@ impl Yuki {
         this.reload_workspaces(window, cx);
         this.watch_mcp(mcp, window, cx);
         Session::track_window(window, cx);
+        window.set_background_appearance(crate::themes::backdrop(cx));
         this._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
             if window.is_window_active() {
                 this.check_clipboard(cx);
@@ -457,7 +458,6 @@ impl Render for Yuki {
         let theme = cx.theme();
         v_flex()
             .size_full()
-            .bg(theme.background)
             .text_color(theme.foreground)
             .key_context("Yuki")
             .track_focus(&self.focus)

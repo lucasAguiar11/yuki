@@ -1,3 +1,9 @@
+### v0.29.0
+
+##### Features
+
+- Generate CPF and CNPJ without the mask
+
 ### v0.28.0
 
 ##### Features

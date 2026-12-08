@@ -1,3 +1,9 @@
+### v0.31.0
+
+##### Features
+
+- Window glass slider and a matte Yuki Violet theme
+
 ### v0.30.0
 
 ##### Features

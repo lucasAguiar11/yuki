@@ -1,15 +1,14 @@
-//! Settings → theme: the mode, a theme per mode, and the color editor of the
-//! one in use (render in `theme_editor_view.rs`). Bundled themes are
-//! read-only: "duplicate" copies one into `<data dir>/themes/` to edit it.
+//! Settings → theme: the mode, a theme per mode (picked from cards), and the
+//! color editor of the one in use, opened on demand (render in
+//! `theme_editor_view.rs`). Bundled themes are read-only: "duplicate"
+//! copies one into `<data dir>/themes/` to edit it.
 
 use std::path::PathBuf;
 
 use gpui_kit::component::{
     color_picker::{ColorPickerEvent, ColorPickerState},
     input::{InputEvent, InputState},
-    searchable_list::SearchableVec,
-    select::{SelectEvent, SelectState},
-    ActiveTheme as _, IndexPath, ThemeConfig, ThemeMode,
+    ActiveTheme as _, ThemeConfig, ThemeMode,
 };
 use gpui_kit::*;
 use serde_json::Value;
@@ -21,8 +20,6 @@ use crate::{
     theme_files::load,
     themes::{self, Themes},
 };
-
-type NameSelect = SelectState<SearchableVec<SharedString>>;
 
 /// The theme being shown: its file's JSON, and where the theme sits in it.
 pub struct Doc {
@@ -41,8 +38,8 @@ impl Doc {
 }
 
 pub struct ThemeSection {
-    pub dark: Entity<NameSelect>,
-    pub light: Entity<NameSelect>,
+    /// The color editor is open.
+    pub editing: bool,
     pub doc: Option<Doc>,
     /// The color row being edited (its path under the theme).
     pub selected: Option<Vec<String>>,
@@ -52,14 +49,6 @@ pub struct ThemeSection {
     pub error: SharedString,
     save: Option<Task<()>>,
     _subs: Vec<Subscription>,
-}
-
-fn names(mode: ThemeMode, cx: &App) -> Vec<SharedString> {
-    let list = &cx.global::<Themes>().list;
-    list.iter()
-        .filter(|e| e.config.mode == mode)
-        .map(|e| e.config.name.clone())
-        .collect()
 }
 
 pub fn hex_of(c: Hsla) -> String {
@@ -80,31 +69,16 @@ pub fn color_of(hex: &str) -> Option<Hsla> {
 
 impl ThemeSection {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let select = |mode, window: &mut Window, cx: &mut Context<Self>| {
-            cx.new(|cx| SelectState::new(SearchableVec::new(names(mode, cx)), None, window, cx))
-        };
-        let (dark, light) = (
-            select(ThemeMode::Dark, window, cx),
-            select(ThemeMode::Light, window, cx),
-        );
         let hex = cx.new(|cx| InputState::new(window, cx).placeholder("#rrggbb"));
         let picker = cx.new(|cx| ColorPickerState::new(window, cx));
-        let on_pick = |mode| {
-            move |this: &mut Self,
-                  _,
-                  ev: &SelectEvent<SearchableVec<SharedString>>,
-                  cx: &mut Context<Self>| {
-                if let SelectEvent::Confirm(Some(name)) = ev {
-                    this.set_theme(mode, Some(name.to_string()), cx);
-                }
-            }
-        };
         let _subs = vec![
-            cx.subscribe(&dark, on_pick(ThemeMode::Dark)),
-            cx.subscribe(&light, on_pick(ThemeMode::Light)),
-            cx.subscribe(&hex, |this, input, ev: &InputEvent, cx| {
+            cx.subscribe_in(&hex, window, |this, input, ev: &InputEvent, window, cx| {
                 if let InputEvent::Change = ev {
                     let text = input.read(cx).value().to_string();
+                    // The picker's swatch follows what's typed.
+                    if let Some(c) = color_of(&text) {
+                        this.picker.update(cx, |s, cx| s.set_value(c, window, cx));
+                    }
                     this.edit(&text, cx);
                 }
             }),
@@ -120,12 +94,11 @@ impl ThemeSection {
                     }
                 },
             ),
-            // Another window or the folder changed the list: the selects follow.
+            // Another window or the folder changed the list.
             cx.observe_global_in::<Themes>(window, |this, window, cx| this.sync(window, cx)),
         ];
         let mut this = Self {
-            dark,
-            light,
+            editing: false,
             doc: None,
             selected: None,
             hex,
@@ -139,34 +112,14 @@ impl ThemeSection {
         this
     }
 
-    /// Selects and the shown theme back in step with prefs and the list.
-    pub fn sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let prefs = cx.global::<Prefs>().clone();
-        for (mode, select) in [
-            (ThemeMode::Dark, self.dark.clone()),
-            (ThemeMode::Light, self.light.clone()),
-        ] {
-            let list = names(mode, cx);
-            let current = themes::pick(
-                &cx.global::<Themes>().list,
-                mode,
-                match mode {
-                    ThemeMode::Dark => prefs.dark_theme.as_deref(),
-                    ThemeMode::Light => prefs.light_theme.as_deref(),
-                },
-            )
-            .map(|e| e.config.name.clone());
-            let at = list.iter().position(|n| Some(n) == current.as_ref());
-            select.update(cx, |s, cx| {
-                s.set_items(SearchableVec::new(list), window, cx);
-                s.set_selected_index(at.map(IndexPath::new), window, cx);
-            });
-        }
+    /// The shown theme back in step with the one in use.
+    pub fn sync(&mut self, _: &mut Window, cx: &mut Context<Self>) {
         let active = cx.theme().theme_name().clone();
         if self.doc.as_ref().map(|d| &d.name) != Some(&active) {
             self.doc = load(&active, cx);
             self.selected = None;
             self.rename = None;
+            self.editing = false;
         }
         cx.notify();
     }

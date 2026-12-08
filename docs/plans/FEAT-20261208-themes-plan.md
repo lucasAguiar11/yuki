@@ -262,3 +262,12 @@ status: clean
 
 Evidence (2026-12-08): `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings` clean; `cargo test -p yuki` 76 passed (new: `themes::tests::{list_puts_bundled_first_and_keeps_their_names, pick_falls_back_to_the_bundled_theme_of_the_mode, invalid_file_is_skipped_with_its_name, paper_meaning_colors_are_readable}`, `theme_editor::tests::{groups_follow_the_file, set_color_keeps_the_rest_and_the_order, bad_hex_changes_nothing, copy_name_is_unique}`); locales + doc-parity in sync. App on `/tmp/yk`, launched with prefs (no input): `themeMode: light` → whole window in Yuki Paper, logo inverted on the light tile, `fontSize: 15` kept; `darkTheme: Abyss` with `themes/abyss.json` (+ a broken `broken.json`) → Abyss background, broken file skipped without error.
 Not exercised yet (the user was at the machine; driving it would steal focus): settings → theme section (selects, mode chips), live color edit + autosave, duplicate/rename/delete, reload on focus, `system` following a macOS appearance switch.
+
+### 2026-12-08 · settings → theme redesign (user: "confusing, unclear")
+
+| # | Severity | Area | Finding | Decision | Status |
+|---|---|---|---|---|---|
+| 4 | P1 | UX | Two selects + mode + a 100-row editor always open read as one undifferentiated form; nothing said which theme was in use or why colors couldn't be edited. | Mode with a one-line meaning; a card per theme (miniature of its colors) only for the modes in play; "colors" names the theme in use and whether it's bundled (read-only → one primary "duplicate to edit") or yours (primary "edit colors", then duplicate · rename · delete · show in Finder); the editor opens on demand; the files folder moves last. | applied |
+| 5 | P2 | editor | The picker's swatch didn't follow a typed hex. | Typed hex updates the picker. | applied |
+
+Evidence (UI driven on `/tmp/yk`): dark mode shows only dark cards; clicking Yuki OLED recolors the app at once; `system` shows both rows; duplicate → `themes/yuki-oled-copy.json` + editor open on the copy; typing `#1a2233` / `#335577` in `background` recolors live and lands in the file; rename to "Noite" updates the file and `darkTheme`; delete (confirm dialog) removes the file and falls back to Yuki Console; light mode shows Paper only; a file written while the app was in the background (`areia.json`) shows up as a card on focus; a broken file is listed in red. Not exercised: `system` following a live macOS appearance switch (would flip the user's whole desktop).

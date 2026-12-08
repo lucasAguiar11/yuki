@@ -30,3 +30,11 @@ Binary distributions must ship those license texts, e.g. generated with
 vendor/gpui-base is gpui-base 0.7.1 (https://github.com/longbridge/gpui-kit,
 Apache-2.0, license text in vendor/gpui-base/LICENSE-APACHE), modified to show
 inline tokens in its code editor; each change is marked `yuki:`.
+
+Theme palettes
+--------------
+app/themes/classics.json maps the published color palettes of Dracula,
+Nord, Atom One Dark, Tokyo Night, Gruvbox, Catppuccin, GitHub Primer and
+Solarized (each under the MIT License, by their respective authors) onto
+Yuki's theme keys. The theme names refer to those projects; Yuki is not
+affiliated with them.

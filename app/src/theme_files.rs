@@ -50,6 +50,8 @@ impl ThemeSection {
         cx.set_global(Themes::from(themes::read(&dir)));
         self.set_theme(mode, Some(name), cx);
         self.sync(window, cx);
+        // Duplicating is how editing starts: open the editor on the copy.
+        self.editing = true;
     }
 
     pub fn start_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -84,8 +86,10 @@ impl ThemeSection {
         let mode = doc.mode;
         cx.set_global(Themes::from(themes::read(&themes::dir())));
         self.set_theme(mode, Some(name), cx);
+        let editing = self.editing;
         self.doc = None;
         self.sync(window, cx);
+        self.editing = editing;
     }
 
     /// Drop the shown user theme from its file (the file goes with its last
@@ -126,12 +130,18 @@ pub(crate) fn load(name: &str, cx: &App) -> Option<Doc> {
         .list
         .iter()
         .find(|e| e.config.name == name)?;
-    let text = match &entry.path {
-        None => themes::BUNDLED.to_string(),
+    let file: Value = match &entry.path {
+        None => themes::BUNDLED
+            .iter()
+            .filter_map(|t| serde_json::from_str::<Value>(t).ok())
+            .find(|f| {
+                f["themes"]
+                    .as_array()
+                    .is_some_and(|a| a.iter().any(|t| t["name"] == name))
+            })?,
         // shortcut: read on the UI thread; theme files are a few KB, move it off if they grow.
-        Some(p) => std::fs::read_to_string(p).ok()?,
+        Some(p) => serde_json::from_str(&std::fs::read_to_string(p).ok()?).ok()?,
     };
-    let file: Value = serde_json::from_str(&text).ok()?;
     let index = file["themes"]
         .as_array()?
         .iter()

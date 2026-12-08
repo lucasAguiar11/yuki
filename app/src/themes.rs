@@ -18,7 +18,12 @@ use crate::{
     prefs::{Appearance, Prefs},
 };
 
-pub const BUNDLED: &str = include_str!("../themes/yuki-console.json");
+/// Yuki's own themes, then the classics (well-known palettes mapped onto the
+/// same keys).
+pub const BUNDLED: [&str; 2] = [
+    include_str!("../themes/yuki-console.json"),
+    include_str!("../themes/classics.json"),
+];
 
 #[derive(Clone)]
 pub struct Entry {
@@ -87,9 +92,11 @@ pub fn read(dir: &Path) -> Read {
 }
 
 fn bundled() -> Vec<ThemeConfig> {
-    serde_json::from_str::<ThemeSet>(BUNDLED)
-        .map(|s| s.themes)
-        .unwrap_or_default()
+    BUNDLED
+        .iter()
+        .filter_map(|text| serde_json::from_str::<ThemeSet>(text).ok())
+        .flat_map(|s| s.themes)
+        .collect()
 }
 
 /// A user theme can't take a bundled name (or one already taken): bundled
@@ -230,7 +237,9 @@ mod tests {
             ],
         );
         let names: Vec<_> = list.iter().map(|e| e.config.name.to_string()).collect();
-        assert_eq!(names, ["Yuki Console", "Yuki Paper", "Abyss", "zed"]);
+        assert_eq!(names[..3], ["Yuki Console", "Yuki OLED", "Yuki Paper"]);
+        assert_eq!(names[names.len() - 2..], ["Abyss", "zed"]);
+        assert_eq!(names.iter().filter(|n| *n == "Yuki Console").count(), 1);
         assert!(list[0].path.is_none(), "the bundled one wins its name");
     }
 
@@ -281,7 +290,7 @@ mod tests {
 
     #[test]
     fn paper_meaning_colors_are_readable() {
-        let v: Value = serde_json::from_str(BUNDLED).unwrap();
+        let v: Value = serde_json::from_str(BUNDLED[0]).unwrap();
         let paper = v["themes"]
             .as_array()
             .unwrap()
@@ -303,5 +312,38 @@ mod tests {
             let ratio = (bg.max(fg) + 0.05) / (bg.min(fg) + 0.05);
             assert!(ratio >= 4.5, "{k}: {ratio:.2}");
         }
+    }
+
+    /// A theme missing a key falls back to gpui's default for it: an odd
+    /// color in the middle of the theme. Every bundled one has all of them.
+    #[test]
+    fn bundled_themes_are_complete_and_unique() {
+        let all: Vec<Value> = BUNDLED
+            .iter()
+            .flat_map(|t| {
+                serde_json::from_str::<Value>(t).unwrap()["themes"]
+                    .as_array()
+                    .unwrap()
+                    .clone()
+            })
+            .collect();
+        let keys = |t: &Value| {
+            t["colors"]
+                .as_object()
+                .unwrap()
+                .keys()
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        let syntax = |t: &Value| t["highlight"]["syntax"].as_object().unwrap().len();
+        for t in &all {
+            assert_eq!(keys(t), keys(&all[0]), "{}", t["name"]);
+            assert_eq!(syntax(t), syntax(&all[0]), "{}", t["name"]);
+        }
+        let mut names: Vec<_> = all.iter().map(|t| t["name"].to_string()).collect();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), all.len());
+        assert_eq!(bundled().len(), all.len(), "every bundled theme parses");
     }
 }

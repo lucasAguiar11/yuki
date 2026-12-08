@@ -147,8 +147,10 @@ pub const FUNCTIONS: &[(&str, Generator)] = &[
             digits(4)
         )
     }),
-    ("fake.cpf", || cpf(random_digits(9))),
-    ("fake.cnpj", || cnpj(random_digits(12))),
+    ("fake.cpf", || mask_cpf(&cpf(random_digits(9)))),
+    ("fake.cpfDigits", || cpf(random_digits(9))),
+    ("fake.cnpj", || mask_cnpj(&cnpj(random_digits(12)))),
+    ("fake.cnpjDigits", || cnpj(random_digits(12))),
     ("fake.uuid", uuid),
     ("fake.lorem", || pick(LOREM).into()),
     ("fake.number", || {
@@ -279,21 +281,29 @@ fn joined(n: &[u32]) -> String {
     n.iter().map(u32::to_string).collect()
 }
 
-/// 9 base digits → `000.000.000-00`.
+/// 9 base digits → the 11 of a valid CPF.
 fn cpf(mut n: Vec<u32>) -> String {
     const W: [u32; 10] = [11, 10, 9, 8, 7, 6, 5, 4, 3, 2];
     push_check(&mut n, &W[1..]);
     push_check(&mut n, &W);
-    let s = joined(&n);
-    format!("{}.{}.{}-{}", &s[..3], &s[3..6], &s[6..9], &s[9..])
+    joined(&n)
 }
 
-/// 12 base digits → `00.000.000/0000-00`.
+/// 12 base digits → the 14 of a valid CNPJ.
 fn cnpj(mut n: Vec<u32>) -> String {
     const W: [u32; 13] = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
     push_check(&mut n, &W[1..]);
     push_check(&mut n, &W);
-    let s = joined(&n);
+    joined(&n)
+}
+
+/// `000.000.000-00`
+fn mask_cpf(s: &str) -> String {
+    format!("{}.{}.{}-{}", &s[..3], &s[3..6], &s[6..9], &s[9..])
+}
+
+/// `00.000.000/0000-00`
+fn mask_cnpj(s: &str) -> String {
     format!(
         "{}.{}.{}/{}-{}",
         &s[..2],
@@ -314,9 +324,17 @@ mod tests {
 
     #[test]
     fn cpf_cnpj_check_digits() {
-        assert_eq!(cpf(base("529982247")), "529.982.247-25");
-        assert_eq!(cpf(base("000000001")), "000.000.001-91");
-        assert_eq!(cnpj(base("112223330001")), "11.222.333/0001-81");
+        assert_eq!(cpf(base("529982247")), "52998224725");
+        assert_eq!(cpf(base("000000001")), "00000000191");
+        assert_eq!(cnpj(base("112223330001")), "11222333000181");
+        assert_eq!(mask_cpf("52998224725"), "529.982.247-25");
+        assert_eq!(mask_cnpj("11222333000181"), "11.222.333/0001-81");
+        let gen = |name: &str| lookup(&format!("${name}()")).unwrap()();
+        let digits_only = |s: String| s.bytes().all(|b| b.is_ascii_digit()).then_some(s.len());
+        assert_eq!(digits_only(gen("fake.cpfDigits")), Some(11));
+        assert_eq!(digits_only(gen("fake.cnpjDigits")), Some(14));
+        assert_eq!(gen("fake.cpf").len(), 14);
+        assert_eq!(gen("fake.cnpj").len(), 18);
     }
 
     #[test]

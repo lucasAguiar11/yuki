@@ -41,6 +41,7 @@ pub enum Section {
     General,
     Workspace,
     Appearance,
+    Theme,
     Mcp,
     About,
 }
@@ -69,6 +70,7 @@ pub struct SettingsScreen {
     pub general: General,
     pub ui_family: Entity<FamilySelect>,
     pub code_family: Entity<FamilySelect>,
+    pub theme: Entity<crate::theme_settings::ThemeSection>,
     pub focus: FocusHandle,
     pub error: SharedString,
     autosave: Option<Task<()>>,
@@ -209,6 +211,7 @@ impl SettingsScreen {
             general,
             ui_family,
             code_family,
+            theme: cx.new(|cx| crate::theme_settings::ThemeSection::new(window, cx)),
             focus: cx.focus_handle(),
             error: "".into(),
             autosave: None,

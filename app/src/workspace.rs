@@ -154,8 +154,15 @@ impl Yuki {
                 if let Some(ws) = this.ws.as_ref() {
                     crate::windows::reload(ws.id.clone(), cx);
                 }
+                crate::themes::reload(cx);
             }
         }));
+        cx.observe_window_appearance(window, |_, _, cx| {
+            if cx.global::<crate::prefs::Prefs>().theme_mode == crate::prefs::Appearance::System {
+                crate::themes::apply(cx);
+            }
+        })
+        .detach();
         let fw = crate::forwards::entity(cx);
         this._forwards = Some(cx.observe_in(&fw, window, |this, _, window, cx| {
             this.refresh_pending_palette(window, cx);

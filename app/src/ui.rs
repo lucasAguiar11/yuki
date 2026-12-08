@@ -1,5 +1,35 @@
+use std::{cell::RefCell, collections::HashMap, sync::Arc};
+
 use gpui_kit::component::ActiveTheme;
-use gpui_kit::{App, Hsla, Rgba};
+use gpui_kit::{App, Hsla, Image, ImageFormat, Rgba};
+
+/// `logo.svg` / `sleep.svg` in the theme's colors: they're drawn with Yuki
+/// Console's foreground (tile), background (ink) and muted foreground, which
+/// get swapped for the theme's. One image per theme, cached.
+pub fn themed_svg(name: &'static str, cx: &App) -> Arc<Image> {
+    thread_local! {
+        static CACHE: RefCell<HashMap<(&'static str, String), Arc<Image>>> = RefCell::default();
+    }
+    let t = cx.theme();
+    let colors =
+        [t.foreground, t.background, t.muted_foreground].map(crate::theme_settings::hex_of);
+    CACHE.with_borrow_mut(|cache| {
+        cache
+            .entry((name, colors.concat()))
+            .or_insert_with(|| {
+                let src = match name {
+                    "sleep.svg" => include_str!("../assets/sleep.svg"),
+                    _ => include_str!("../assets/logo.svg"),
+                };
+                let svg = ["#e4e5e8", "#17181c", "#9a9ea6"]
+                    .iter()
+                    .zip(&colors)
+                    .fold(src.to_string(), |s, (from, to)| s.replace(from, to));
+                Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes()))
+            })
+            .clone()
+    })
+}
 
 /// Status keeps the strongest signal; methods use the same palette, quieter.
 pub fn status_color(status: u16, cx: &App) -> Hsla {

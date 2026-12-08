@@ -415,7 +415,11 @@ pub fn welcome(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
                 .gap_1()
                 // gpui rasterizes an SVG at its intrinsic size ×2 (72 in logo.svg) and
                 // aliases when scaling a bigger raster down — keep the two in step.
-                .child(img("logo.svg").size(px(72.)).mb_2())
+                .child(
+                    img(crate::ui::themed_svg("logo.svg", cx))
+                        .size(px(72.))
+                        .mb_2(),
+                )
                 .child(
                     div()
                         .text_size(px(28.))

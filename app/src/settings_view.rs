@@ -101,6 +101,7 @@ impl SettingsScreen {
             Section::General,
             Section::Workspace,
             Section::Appearance,
+            Section::Theme,
             Section::Mcp,
             Section::About,
         ]
@@ -144,6 +145,7 @@ impl SettingsScreen {
             Section::General => self.render_general(cx),
             Section::Workspace => self.render_workspace(cx),
             Section::Appearance => self.render_appearance(cx),
+            Section::Theme => self.theme.clone().into_any_element(),
             Section::Mcp => self.render_mcp(cx),
             Section::About => self.render_about(cx),
         };
@@ -501,6 +503,7 @@ impl Section {
             Section::General => "section-general",
             Section::Workspace => "section-workspace",
             Section::Appearance => "section-appearance",
+            Section::Theme => "section-theme",
             Section::Mcp => "section-mcp",
             Section::About => "section-about",
         }
@@ -511,6 +514,7 @@ impl Section {
             Section::General => t!("general"),
             Section::Workspace => t!("workspace"),
             Section::Appearance => t!("appearance"),
+            Section::Theme => t!("theme"),
             Section::Mcp => t!("agents (mcp)"),
             Section::About => t!("about"),
         }

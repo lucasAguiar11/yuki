@@ -1,6 +1,6 @@
 ---
 feature_id: FEAT-20261208-themes
-status: planned
+status: in_progress
 owner: TBD
 depends_on: []
 impacts: [appearance, settings, theme]

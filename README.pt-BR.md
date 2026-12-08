@@ -41,7 +41,7 @@ cargo build --release -p yuki
 | ⌘⇧T | ferramentas: base64, JWT, URL, hashes, timestamps, QR code, senha, UUID |
 | ⌘⇧I | inbox de webhooks |
 | ⌘⇧F | port forwards |
-| ⌘, | configurações: geral (todos os workspaces), workspace, aparência |
+| ⌘, | configurações: geral (todos os workspaces), workspace, aparência, tema |
 | ⌘B | mostrar/ocultar a barra lateral |
 | ⌘W / ⌃⇥ / ⌃⇧⇥ | fechar / próxima / aba anterior |
 | ⌘S | salvar agora (as edições já salvam sozinhas) |
@@ -66,6 +66,8 @@ Geral também define como os workspaces abrem: **nesta janela** ou **numa nova j
 **Proxy.** Configurações → geral → **proxy** manda todo request por um proxy HTTP, HTTPS ou SOCKS5 (`http://proxy.corp:3128`, `socks5://127.0.0.1:1080`; `usuario:senha@` antes do host se ele pedir login). `localhost`, `127.x` e hosts com uma linha em **dns** vão direto. Vazio conecta direto. A aba **log** do request mostra por qual proxy o envio passou. Fica só nesta máquina, nunca vai para o git; NTLM, WebSocket, gRPC, o "obter token" do OAuth e o atualizador ainda não usam.
 
 **Certificados de cliente (mTLS).** Configurações → workspace → **certificados de cliente**: **+ adicionar certificado** escolhe um certificado PEM; **escolher** na coluna **chave** da linha escolhe a chave dele (deixe como está se o arquivo tem os dois), e o **host** da linha diz para qual servidor ele vale (`dce.fazenda.pr.gov.br`). Um envio usa a linha do seu host, senão a que ficou sem host; o certificado é apresentado quando o servidor pede, e a aba **log** do request mostra qual foi. Chaves PKCS#8 (`BEGIN PRIVATE KEY`) também funcionam com servidores que pedem no meio da conexão (IIS, APIs de governo). Fica só nesta máquina, nunca vai para o git. NTLM, WebSocket e gRPC ainda não usam.
+
+**Temas.** Configurações → **tema** escolhe o **modo** — **escuro** (padrão), **claro** ou **sistema** (segue o macOS e troca junto com ele) — e um tema para cada: **Yuki Console** (escuro) e **Yuki Paper** (claro) vêm com o app. Seus temas são arquivos JSON em `themes/` dentro da pasta de dados (**mostrar no Finder** abre ela), no mesmo formato dos que vêm no app (`app/themes/yuki-console.json`); o Yuki lê esses arquivos quando ganha foco, e um arquivo que não abre aparece listado ali. Abaixo das escolhas ficam todas as cores do tema em uso: os que vêm no app são só leitura, **duplicar para editar** copia um para a sua pasta; clique numa cor para digitar o hex ou escolher — o app muda enquanto você edita e o arquivo é salvo logo depois. As fontes continuam as de aparência.
 
 ## Variáveis e funções
 

@@ -1,6 +1,6 @@
 ---
 feature_id: FEAT-20261208-themes
-status: planned
+status: in_progress
 owner: TBD
 source: docs/features/FEAT-20261208-themes.md
 adr: []
@@ -251,3 +251,14 @@ status: clean
 | 1 | P2 | wiring | The window activation observer lives in `workspace.rs:150`, not `windows.rs`. | Task 1/2 file lists point at `workspace.rs`. | applied |
 | 2 | P1 | theme apply | gpui's `watch_dir`/`reload` would wipe the bundled themes and not re-apply the active one. | Own list + reload on activation (REQ-004). | applied |
 | 3 | P2 | prefs | `apply_config` resets fonts. | `Prefs::apply` after every theme apply (Task 1, RISK-004). | applied |
+
+## Post-execute Updates
+
+| # | Severity | Area | Finding | Decision | Status |
+|---|---|---|---|---|---|
+| 1 | P2 | REQ-004 | Skipped theme files are listed under settings → theme (red), not in the status line: a window's status line is per window and the list is app-wide. | Shown where the files are managed. | applied |
+| 2 | P2 | REQ-008 | Logo and empty-response art: instead of a split glyph asset, `ui::themed_svg` swaps Yuki Console's three colors in the SVG for the theme's (one cached image per theme); the README logo is untouched. | Smaller change, exact on both themes. | applied |
+| 3 | P2 | size | `theme_settings.rs` split: file operations in `theme_files.rs`. | | applied |
+
+Evidence (2026-12-08): `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings` clean; `cargo test -p yuki` 76 passed (new: `themes::tests::{list_puts_bundled_first_and_keeps_their_names, pick_falls_back_to_the_bundled_theme_of_the_mode, invalid_file_is_skipped_with_its_name, paper_meaning_colors_are_readable}`, `theme_editor::tests::{groups_follow_the_file, set_color_keeps_the_rest_and_the_order, bad_hex_changes_nothing, copy_name_is_unique}`); locales + doc-parity in sync. App on `/tmp/yk`, launched with prefs (no input): `themeMode: light` → whole window in Yuki Paper, logo inverted on the light tile, `fontSize: 15` kept; `darkTheme: Abyss` with `themes/abyss.json` (+ a broken `broken.json`) → Abyss background, broken file skipped without error.
+Not exercised yet (the user was at the machine; driving it would steal focus): settings → theme section (selects, mode chips), live color edit + autosave, duplicate/rename/delete, reload on focus, `system` following a macOS appearance switch.

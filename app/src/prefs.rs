@@ -47,9 +47,34 @@ pub struct Prefs {
         skip_serializing_if = "crate::inbox_tunnel::TunnelPrefs::is_default"
     )]
     pub tunnel: crate::inbox_tunnel::TunnelPrefs,
+    /// Which of the two themes below is in use (`themes.rs`).
+    #[serde(default, skip_serializing_if = "Appearance::is_default")]
+    pub theme_mode: Appearance,
+    /// Theme names; `None` (or one that's gone) = the bundled one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dark_theme: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub light_theme: Option<String>,
 }
 
 impl Global for Prefs {}
+
+/// Dark is the default: an update never changes anyone's colors.
+#[derive(Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Appearance {
+    /// Follows macOS.
+    System,
+    Light,
+    #[default]
+    Dark,
+}
+
+impl Appearance {
+    fn is_default(&self) -> bool {
+        *self == Self::Dark
+    }
+}
 
 /// The theme's own typography, captured before any pref: what `None` and
 /// "restore defaults" go back to.
@@ -98,7 +123,9 @@ impl Prefs {
         cx.set_global(prefs);
     }
 
-    fn apply(&self, cx: &mut App) {
+    /// Fonts and language over whatever theme is in place: run after every
+    /// theme apply (a theme brings its own typography).
+    pub(crate) fn apply(&self, cx: &mut App) {
         // YUKI_LANG (dev override) beats the setting, which beats the system.
         let lang = std::env::var("YUKI_LANG")
             .ok()
@@ -131,6 +158,9 @@ impl Prefs {
             workspaces_dir: prefs.workspaces_dir.take(),
             last_version: prefs.last_version.take(),
             tunnel: std::mem::take(&mut prefs.tunnel),
+            theme_mode: prefs.theme_mode,
+            dark_theme: prefs.dark_theme.take(),
+            light_theme: prefs.light_theme.take(),
             ..Prefs::default()
         };
         let prefs = prefs.clone();

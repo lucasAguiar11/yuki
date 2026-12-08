@@ -479,7 +479,11 @@ fn empty(editor: &RequestEditor, cx: &App) -> AnyElement {
         .text_sm()
         // Intrinsic size 48 in sleep.svg: gpui rasterizes SVGs at ×2 of it.
         .when(!editor.sending, |s| {
-            s.child(img("sleep.svg").size(px(48.)).mb_2())
+            s.child(
+                img(crate::ui::themed_svg("sleep.svg", cx))
+                    .size(px(48.))
+                    .mb_2(),
+            )
         })
         .child(div().text_color(theme.foreground).child(title))
         .child(

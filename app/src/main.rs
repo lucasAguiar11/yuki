@@ -87,6 +87,11 @@ mod status_panels;
 mod tab_open;
 mod table;
 mod tabs;
+mod theme_editor;
+mod theme_editor_view;
+mod theme_files;
+mod theme_settings;
+mod themes;
 mod toolbox;
 mod toolbox_panel;
 mod transfer;
@@ -104,9 +109,6 @@ mod workspace;
 mod ws_folder;
 mod xml;
 
-use std::rc::Rc;
-
-use gpui_kit::component::{Theme, ThemeMode, ThemeRegistry};
 use gpui_kit::*;
 
 actions!(
@@ -165,20 +167,6 @@ actions!(
         OpenWorkspaceInWindow
     ]
 );
-
-const THEME: &str = include_str!("../themes/yuki-console.json");
-
-fn apply_theme(cx: &mut App) {
-    let registry = ThemeRegistry::global_mut(cx);
-    if let Err(e) = registry.load_themes_from_str(THEME) {
-        eprintln!("[theme] {e}");
-        return;
-    }
-    if let Some(config) = registry.themes().get("Yuki Console").map(Rc::clone) {
-        Theme::global_mut(cx).apply_config(&config);
-    }
-    Theme::change(ThemeMode::Dark, None, cx);
-}
 
 fn bind_keys(cx: &mut App) {
     cx.bind_keys([
@@ -291,14 +279,6 @@ struct Assets;
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<std::borrow::Cow<'static, [u8]>>> {
-        let own: &'static [u8] = match path {
-            "logo.svg" => include_bytes!("../assets/logo.svg"),
-            "sleep.svg" => include_bytes!("../assets/sleep.svg"),
-            _ => &[],
-        };
-        if !own.is_empty() {
-            return Ok(Some(own.into()));
-        }
         match ExtraIcons.load(path)? {
             Some(svg) => Ok(Some(svg)),
             None => gpui_kit::assets::Assets.load(path),
@@ -360,8 +340,9 @@ fn main() {
     let clients = mcp::start(&backend);
     gpui_kit::application().with_assets(Assets).run(move |cx| {
         gpui_kit::init(cx);
-        apply_theme(cx);
+        themes::init(cx);
         prefs::Prefs::init(cx);
+        themes::apply(cx);
         cx.set_global(update::Updater::default());
         bind_keys(cx);
         register_graphql();

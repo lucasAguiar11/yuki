@@ -41,7 +41,7 @@ cargo build --release -p yuki
 | ⌘⇧T | toolbox: base64, JWT, URL, hashes, timestamps, QR code, password, UUID |
 | ⌘⇧I | webhook inbox |
 | ⌘⇧F | port forwards |
-| ⌘, | settings: general (every workspace), workspace, appearance |
+| ⌘, | settings: general (every workspace), workspace, appearance, theme |
 | ⌘B | toggle sidebar |
 | ⌘W / ⌃⇥ / ⌃⇧⇥ | close / next / previous tab |
 | ⌘S | save now (edits already autosave) |
@@ -66,6 +66,8 @@ General also sets how workspaces open: **in this window** or **in a new window**
 **Proxy.** Settings → general → **proxy** sends every request through an HTTP, HTTPS or SOCKS5 proxy (`http://proxy.corp:3128`, `socks5://127.0.0.1:1080`; `user:pass@` before the host if it asks for a login). `localhost`, `127.x` and hosts with a **dns** line go direct. Empty connects directly. The request's **log** tab shows which proxy a send went through. Machine-local, never committed; NTLM, WebSocket, gRPC, OAuth "get token" and the updater don't use it yet.
 
 **Client certificates (mTLS).** Settings → workspace → **client certificates**: **+ add certificate** picks a PEM certificate; **choose** in the row's **key** column picks its key (leave it as is if the file holds both), and the row's **host** says which server it's for (`dce.fazenda.pr.gov.br`). A send uses the row for its host, else the one left without a host; it presents it when the server asks for one, and the request's **log** tab names it. Keys in PKCS#8 (`BEGIN PRIVATE KEY`) also work with servers that ask mid-connection (IIS, government APIs). Machine-local, never committed. NTLM, WebSocket and gRPC don't use them yet.
+
+**Themes.** Settings → **theme** picks the **mode** — **dark** (default), **light** or **system** (follows macOS, switching as it does) — and a theme for each: **Yuki Console** (dark) and **Yuki Paper** (light) come with the app. Your own themes are JSON files in `themes/` inside the data dir (**show in Finder** opens it), in the same format as the bundled ones (`app/themes/yuki-console.json`); Yuki reads them when it gets focus, and a file that doesn't parse is listed there instead. Below the selects, every color of the theme in use: bundled ones are read-only, **duplicate to edit** copies one into your folder; click a color to type its hex or pick it — the app changes as you edit and the file is saved a moment later. Fonts stay as set in appearance.
 
 ## Variables and functions
 

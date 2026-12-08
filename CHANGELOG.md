@@ -1,3 +1,13 @@
+### v0.30.0
+
+##### Features
+
+- Cursor Dark, CodeSandbox and Vesper themes
+- OLED and classic themes, clearer theme settings
+- Light theme, theme files and an in-app color editor
+- Port forwards, webhook inbox, load runs, import and git as tools
+- Pick several files and import environments from their screen
+
 ### v0.29.0
 
 ##### Features

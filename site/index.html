@@ -90,6 +90,9 @@
           <li><button type="button" data-k="alt+E" data-shot="environments" aria-pressed="false"><kbd>⌘⌥E</kbd><span>environments</span></button></li>
           <li><button type="button" data-k="shift+G" data-shot="git" aria-pressed="false"><kbd>⌘⇧G</kbd><span>git</span></button></li>
           <li><button type="button" data-k="shift+P" data-shot="palette" aria-pressed="false"><kbd>⌘⇧P</kbd><span>every command</span></button></li>
+          <li><button type="button" data-k="shift+I" data-shot="k-inbox" aria-pressed="false"><kbd>⌘⇧I</kbd><span>webhook inbox</span></button></li>
+          <li><button type="button" data-k="shift+F" data-shot="k-forwards" aria-pressed="false"><kbd>⌘⇧F</kbd><span>port forwards</span></button></li>
+          <li><button type="button" data-k="Comma" data-shot="k-theme" aria-pressed="false"><kbd>⌘,</kbd><span>themes and glass</span></button></li>
         </ul>
       </div>
       <div class="keys__stage">
@@ -100,6 +103,9 @@
         <img data-screen="environments" src="assets/environments.webp" width="2160" height="1350" loading="lazy" alt="⌘⌥E: the environments screen, staging selected">
         <img data-screen="git" src="assets/git.webp" width="2160" height="1350" loading="lazy" alt="⌘⇧G: the git panel with two changed requests, branches and history">
         <img data-screen="palette" src="assets/palette.webp" width="2160" height="1350" loading="lazy" alt="⌘⇧P: the command palette with every action and its key">
+        <img data-screen="k-inbox" src="assets/k-inbox.webp" width="2160" height="1350" loading="lazy" alt="⌘⇧I: the webhook inbox listening locally, with Stripe, GitHub and Shopify deliveries and the latest JSON body">
+        <img data-screen="k-forwards" src="assets/k-forwards.webp" width="2160" height="1350" loading="lazy" alt="⌘⇧F: port forwards for orders-api and payments over kubectl and postgres over ssh">
+        <img data-screen="k-theme" src="assets/k-theme.webp" width="2160" height="1350" loading="lazy" alt="⌘,: theme settings with Yuki Violet picked and glass at 40%, the desktop blurred behind the window">
       </div>
       <p class="keys__now" data-now aria-live="polite">⌘P · open any request</p>
     </div>
@@ -165,7 +171,7 @@
       </article>
       <article class="rise" id="agents">
         <h3>Agents over MCP</h3>
-        <p>While Yuki is open, Claude Code, Codex, Cursor or Claude Desktop can list, edit and send your requests. No token, no&nbsp;port.</p>
+        <p>While Yuki is open, Claude Code, Codex, Cursor or Claude Desktop can list, edit and send your requests, start port forwards, read the webhook inbox and commit. No token, no&nbsp;port.</p>
         <pre><code>claude mcp add -s user yuki -- \
   /Applications/Yuki.app/Contents/MacOS/yuki mcp</code></pre>
       </article>

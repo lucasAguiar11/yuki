@@ -148,7 +148,7 @@ code, pre, [data-ui] { font-family: var(--mono); }
 .keys__list button:active kbd, .keys__list button.is-hit kbd { transform: translateY(2px) scale(.96); }
 .keys__stage { --pad: clamp(10px, 1.8vw, 28px); display: grid; gap: var(--m); padding: var(--pad); background: var(--field-2); border-radius: var(--r); }
 .keys__stage img { width: 100%; height: auto; border-radius: 8px; }
-.js .keys { height: calc(100svh + 6 * 28svh); }
+.js .keys { height: calc(100svh + 9 * 28svh); }
 .js .keys__pin { position: sticky; top: 0; height: 100svh; }
 .js .keys__stage { position: relative; display: block; aspect-ratio: 16 / 10; max-height: calc(100svh - 2 * var(--m)); }
 .js .keys__stage img { position: absolute; inset: var(--pad); width: calc(100% - 2 * var(--pad)); height: calc(100% - 2 * var(--pad)); object-fit: contain; opacity: 0; transform: translateY(14px); transition: opacity .24s, transform .4s var(--ease); }
@@ -256,7 +256,7 @@ code, pre, [data-ui] { font-family: var(--mono); }
   .keys__list span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .keys__now { display: block; }
   .keys__list kbd { min-width: 64px; height: 48px; font-size: 16px; }
-  .js .keys { height: calc(100svh + 6 * 26svh); }
+  .js .keys { height: calc(100svh + 9 * 26svh); }
   .slip { display: block; padding: 72px var(--m); }
   .slip__paper { width: 100%; margin-top: 40px; padding: 28px 20px 44px; }
   .slip__total { margin: 28px -20px 0; padding: 12px 20px; }
@@ -273,4 +273,10 @@ code, pre, [data-ui] { font-family: var(--mono); }
   .foot__row { grid-template-columns: 1fr; gap: 48px; margin-top: 40px; }
   .foot__links { grid-column: 1; }
   .foot__last { margin-top: 56px; }
+}
+
+/* Short screens: ten keys plus the intro overflow the pinned column. */
+@media (min-width: 861px) and (max-height: 820px) {
+  .keys__side > p { display: none; }
+  .keys__list { margin-top: 24px; }
 }

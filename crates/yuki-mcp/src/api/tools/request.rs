@@ -104,6 +104,21 @@ pub(super) fn request_tools() -> Vec<ToolDef> {
             ),
         },
         ToolDef {
+            name: "request.load".into(),
+            description: "Load run: send a request `total` times, `parallel` at a time, resolved once (its active variation). Returns status counts, errors, mean/p50/p95/p99 ms, req/s and the history id of one kept answer whose load log lists every send. Stops after 120 s.".into(),
+            input_schema: obj_schema(
+                &[
+                    ("workspaceId", "Workspace ID", str_schema()),
+                    ("requestId", "Request ID to send", str_schema()),
+                ],
+                &[
+                    ("environmentId", "Personal environment ID (required when the workspace has personal environments, as in request.send)", str_schema()),
+                    ("total", "Sends in all (default 100, max 10000)", num_schema()),
+                    ("parallel", "Sends in flight at once (default 10, max 200)", num_schema()),
+                ],
+            ),
+        },
+        ToolDef {
             name: "folder.create".into(),
             description: "Create a new folder in a workspace.".into(),
             input_schema: obj_schema(

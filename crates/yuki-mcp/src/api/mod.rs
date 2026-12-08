@@ -26,6 +26,7 @@ macro_rules! require {
 }
 
 // Child modules declared after the macro so they can use require! directly.
+mod app_tools;
 mod cookie;
 mod env;
 mod folder;
@@ -39,6 +40,7 @@ mod tools;
 mod websocket;
 mod workspace;
 
+pub use app_tools::{AppCall, AppTools};
 pub use request::load::{LoadReport, LOAD_MAX_PARALLEL, LOAD_MAX_TOTAL};
 
 /// Called after every mutating MCP tool call so the host can push events to
@@ -95,6 +97,8 @@ pub struct ApiBackend {
     /// Used to load workspace encryption keys when resolving encrypted env vars
     /// and decrypting cookie jar values.
     pub app_data_dir: PathBuf,
+    /// Set once by the host app (`AppTools`).
+    pub app_tools: std::sync::OnceLock<AppTools>,
 }
 
 impl ApiBackend {
@@ -122,11 +126,16 @@ impl ApiBackend {
             workspaces,
             notify,
             app_data_dir,
+            app_tools: Default::default(),
         })
     }
 
     pub fn tools(&self) -> Vec<ToolDef> {
+        let app = self.app_tools.get().map(|t| t.defs.clone());
         tools::definitions()
+            .into_iter()
+            .chain(app.into_iter().flatten())
+            .collect()
     }
 
     pub async fn call_tool(&self, name: &str, args: Value) -> ToolResult {
@@ -141,6 +150,7 @@ impl ApiBackend {
             "request.duplicate" => self.request_duplicate(&args).await,
             "request.delete" => self.request_delete(&args).await,
             "request.send" => self.request_send(&args).await,
+            "request.load" => self.request_load(&args).await,
             "folder.create" => self.folder_create(&args).await,
             "folder.rename" => self.folder_rename(&args).await,
             "folder.set_auth" => self.folder_set_auth(&args).await,
@@ -178,7 +188,10 @@ impl ApiBackend {
             "grpc.stream_read" => self.grpc_stream_read(&args).await,
             "grpc.stream_close" => self.grpc_stream_close(&args).await,
             "grpc.delete" => self.grpc_delete(&args).await,
-            _ => ToolResult::error(format!("Unknown tool: {name}")),
+            _ => match self.call_app_tool(name, args).await {
+                Some(r) => r,
+                None => ToolResult::error(format!("Unknown tool: {name}")),
+            },
         }
     }
 
@@ -1277,6 +1290,7 @@ mod tests {
                 }
             }),
             app_data_dir: dir.path().to_path_buf(),
+            app_tools: Default::default(),
         };
         let ws_id = ws(&b).await;
         let created = b
@@ -1357,6 +1371,7 @@ mod tests {
                 }
             }),
             app_data_dir: dir.path().to_path_buf(),
+            app_tools: Default::default(),
         };
         let ws_id = ws(&b).await;
         let created: Value = serde_json::from_str(
@@ -1610,6 +1625,7 @@ mod tests {
                 }
             }),
             app_data_dir: dir.path().to_path_buf(),
+            app_tools: Default::default(),
         };
         let ws_id = ws(&b).await;
         b.call_tool(
@@ -1841,7 +1857,15 @@ mod tests {
             .unwrap();
         let done = Arc::new(AtomicUsize::new(0));
         let report = b
-            .load_http(ws.id.clone(), req.id.clone(), None, 20, 5, done.clone())
+            .load_http(
+                ws.id.clone(),
+                req.id.clone(),
+                None,
+                20,
+                5,
+                done.clone(),
+                false,
+            )
             .await
             .unwrap();
         assert_eq!(report.statuses, vec![(200, 20)], "{:?}", report.errors);

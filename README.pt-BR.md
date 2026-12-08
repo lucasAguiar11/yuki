@@ -124,6 +124,8 @@ Os payloads passam pelo servidor do provedor do túnel. Bodies ficam até 1 MB e
 
 Com o Yuki aberto, agentes de IA podem listar, criar, editar e enviar seus requests (HTTP, WebSocket, gRPC), ambientes, cookies, histórico e snapshots por MCP. O cliente executa `yuki mcp`, uma ponte stdio para o app aberto — sem token nem porta para configurar.
 
+Eles também usam o que vive no app: iniciam e param os **port forwards** que você salvou (`forward.*`; nunca criam um, nunca num contexto `prod`), ligam a **inbox de webhooks** e leem o que chegou (`inbox.*`, inclusive o túnel público que você configurou), rodam um **teste de carga** (`request.load`), **importam** um arquivo de coleção (`workspace.import`) e fazem **commit/pull** de um workspace (`git.*`; conflitos do pull ficam para você no painel git).
+
 **1. Ache o binário.** App instalado: `/Applications/Yuki.app/Contents/MacOS/yuki`. Do código-fonte: `target/release/yuki` (depois de `cargo build --release -p yuki`). Use o caminho absoluto.
 
 **2. Adicione ao seu cliente** — o mais fácil é pelo app: clique em `● mcp` na barra de status (ou configurações → agentes (mcp)), escolha o cliente e copie o trecho, já com o caminho deste binário. À mão (compilou do código-fonte? troque pelo seu caminho):

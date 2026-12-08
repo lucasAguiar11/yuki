@@ -12,8 +12,11 @@ use tokio::task::JoinSet;
 use yuki_core::{HttpResponse, LoadLogEntry, YukiError};
 use yuki_http::HttpExecutor;
 
+use serde_json::{json, Value};
+
 use super::send::{Pick, Prepared};
 use crate::api::{redact, ApiBackend};
+use crate::protocol::ToolResult;
 
 pub const LOAD_MAX_TOTAL: usize = 10_000;
 pub const LOAD_MAX_PARALLEL: usize = 200;
@@ -208,7 +211,9 @@ fn summary(r: &LoadReport) -> String {
 impl ApiBackend {
     /// Send `req_id` `total` times, at most `parallel` in flight (both
     /// clamped to the limits above). `done` counts finished sends, for
-    /// progress. Dropping the future aborts every send in flight.
+    /// progress. Dropping the future aborts every send in flight. `agent`:
+    /// the `send_http` checks for AI-initiated sends.
+    #[allow(clippy::too_many_arguments)]
     pub async fn load_http(
         &self,
         ws_id: String,
@@ -217,14 +222,15 @@ impl ApiBackend {
         total: usize,
         parallel: usize,
         done: Arc<AtomicUsize>,
+        agent: bool,
     ) -> Result<LoadReport, String> {
         let total = total.clamp(1, LOAD_MAX_TOTAL);
         let parallel = parallel.clamp(1, LOAD_MAX_PARALLEL.min(total));
         let chain = [req_id.clone()];
-        self.send_sources(&ws_id, &req_id, env_id.as_deref(), None, false, &chain)
+        self.send_sources(&ws_id, &req_id, env_id.as_deref(), None, agent, &chain)
             .await?;
         let p = Arc::new(
-            self.prepare(&ws_id, &req_id, env_id, Pick::default(), false)
+            self.prepare(&ws_id, &req_id, env_id, Pick::default(), agent)
                 .await?,
         );
         eprintln!(
@@ -266,6 +272,35 @@ impl ApiBackend {
             self.store_sample(&ws_id, &req_id, sample, &p).await;
         }
         Ok(report)
+    }
+
+    /// MCP `request.load`.
+    pub(in crate::api) async fn request_load(&self, args: &Value) -> ToolResult {
+        let ws_id = require!(args, "workspaceId");
+        let req_id = require!(args, "requestId");
+        let env_id = args["environmentId"].as_str().map(str::to_string);
+        let n = |key: &str, default: usize| args[key].as_u64().map_or(default, |v| v as usize);
+        let (total, parallel) = (n("total", 100), n("parallel", 10));
+        let done = Arc::new(AtomicUsize::new(0));
+        let run = self.load_http(ws_id, req_id, env_id, total, parallel, done, true);
+        // Dropping the run on timeout aborts every send in flight.
+        let r = match tokio::time::timeout(std::time::Duration::from_secs(120), run).await {
+            Err(_) => return ToolResult::error("load run timed out after 120 s; lower total"),
+            Ok(Err(e)) => return ToolResult::error(e),
+            Ok(Ok(r)) => r,
+        };
+        ToolResult::json(&json!({
+            "sent": r.sent(),
+            "statuses": r.statuses.iter().map(|(s, n)| json!({ "status": s, "count": n })).collect::<Vec<_>>(),
+            "errors": r.errors.iter().map(|(e, n)| json!({ "error": e, "count": n })).collect::<Vec<_>>(),
+            "meanMs": r.mean_ms(),
+            "p50Ms": r.percentile_ms(50.0),
+            "p95Ms": r.percentile_ms(95.0),
+            "p99Ms": r.percentile_ms(99.0),
+            "wallMs": r.wall_ms,
+            "perSecond": r.per_second(),
+            "sampleResponseId": r.sample.as_ref().map(|s| s.response_id.clone()),
+        }))
     }
 
     async fn store_sample(&self, ws_id: &str, req_id: &str, resp: &mut HttpResponse, p: &Prepared) {

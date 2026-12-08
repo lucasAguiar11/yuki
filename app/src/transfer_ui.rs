@@ -201,7 +201,9 @@ impl Yuki {
     }
 }
 
-fn read_import(path: &std::path::Path) -> Result<(ImportFormat, String, ImportPreview), String> {
+pub(crate) fn read_import(
+    path: &std::path::Path,
+) -> Result<(ImportFormat, String, ImportPreview), String> {
     let content = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
     let format = yuki_import::detect_format(&content).ok_or_else(|| {
         t!("unknown format — Voleeo, Yaak, Postman, Insomnia, OpenAPI or Bruno").into_owned()

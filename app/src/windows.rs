@@ -104,6 +104,18 @@ pub fn activate(ws: &str, except: Option<EntityId>, cx: &mut App) -> bool {
     }
 }
 
+/// Every window's root, the active one first.
+pub fn roots(cx: &App) -> Vec<(AnyWindowHandle, Entity<Yuki>)> {
+    let active = cx.active_window();
+    let open = &cx.global::<Windows>().open;
+    let mut all: Vec<_> = open
+        .iter()
+        .filter_map(|(h, y)| Some((*h, y.upgrade()?)))
+        .collect();
+    all.sort_by_key(|(h, _)| Some(*h) != active);
+    all
+}
+
 fn alive(cx: &App) -> Vec<Entity<Yuki>> {
     let open = &cx.global::<Windows>().open;
     open.iter().filter_map(|(_, y)| y.upgrade()).collect()

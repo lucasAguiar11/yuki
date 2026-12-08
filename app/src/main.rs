@@ -54,6 +54,10 @@ mod kv;
 mod llm;
 mod load_log;
 mod mcp;
+mod mcp_forwards;
+mod mcp_inbox;
+mod mcp_repo;
+mod mcp_tools;
 mod mcp_view;
 mod moving;
 mod notes;
@@ -367,6 +371,7 @@ fn main() {
         }
         update::watch(backend.clone(), cx);
         let bounds = session::Session::init(cx);
+        mcp_tools::install(backend.clone(), cx);
         windows::init(backend, agent_edits, clients, cx);
         windows::open(None, bounds, cx);
         cx.activate(true);

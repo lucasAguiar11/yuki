@@ -137,8 +137,16 @@ impl Backend {
                 .await
                 .map_err(|e| e.to_string())?
                 .map_err(|e| e.to_string())?;
-            api.load_http(req.workspace_id, req.id, env_id, total, parallel, done)
-                .await
+            api.load_http(
+                req.workspace_id,
+                req.id,
+                env_id,
+                total,
+                parallel,
+                done,
+                false,
+            )
+            .await
         })
     }
 

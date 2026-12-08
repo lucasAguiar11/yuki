@@ -45,7 +45,7 @@ pub struct Inbox {
     /// Gets the PATH, starts the tunnel, relays its events (`inbox_tunnel.rs`).
     pub(crate) tunnel_task: Option<Task<()>>,
     /// Read by the listener on every request.
-    reply: Arc<Mutex<Reply>>,
+    pub(crate) reply: Arc<Mutex<Reply>>,
     pub reply_status: Entity<InputState>,
     pub reply_body: Entity<InputState>,
     pub replay_to: Entity<InputState>,

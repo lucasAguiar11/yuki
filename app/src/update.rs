@@ -63,7 +63,7 @@ fn set(cx: &mut App, f: impl FnOnce(&mut Updater)) {
 }
 
 /// `…/Yuki.app` when running from a bundle; `None` under `cargo run`.
-fn bundle() -> Option<PathBuf> {
+pub(crate) fn bundle() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?.canonicalize().ok()?;
     let app = exe.parent()?.parent()?.parent()?;
     (app.extension()? == "app").then(|| app.to_path_buf())

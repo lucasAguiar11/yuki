@@ -308,7 +308,8 @@ impl AssetSource for Assets {
     }
 }
 
-/// Dock icon for `cargo run`, which has no bundle to take it from.
+/// Dock icon for `cargo run`, which has no bundle to take it from. Never over
+/// a bundle's: it would hide the dark/tinted variants of `Yuki.icon`.
 #[cfg(target_os = "macos")]
 fn set_dock_icon() {
     use objc2::AllocAnyThread as _;
@@ -361,7 +362,9 @@ fn main() {
         bind_keys(cx);
         register_graphql();
         #[cfg(target_os = "macos")]
-        set_dock_icon();
+        if update::bundle().is_none() {
+            set_dock_icon();
+        }
         update::watch(backend.clone(), cx);
         let bounds = session::Session::init(cx);
         windows::init(backend, agent_edits, clients, cx);

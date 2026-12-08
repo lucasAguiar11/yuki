@@ -20,7 +20,7 @@ Pre-release: no migration shims for internal formats. **Exception:** on-disk dat
 ```
 app/              `yuki` binary (GPUI) — the only layer that knows gpui
   themes/yuki-console.json   palette + syntax (single source of color)
-  assets/        logo.svg (README, welcome) · sleep.svg (empty response) · icon.png dock (1024, Apple grid); SVG intrinsic size = render size
+  assets/        logo.svg (README, welcome) · sleep.svg (empty response) · icon.png dock under `cargo run` (1024, Apple grid) · Yuki.icon the bundle's icon (Icon Composer: logo.svg's mask as one layer, light/dark/tinted fills; `actool` in release.yml, needs Xcode 26 — keep it in step with logo.svg); SVG intrinsic size = render size
   locales/pt-BR.yml          translations (English source text → pt-BR)
   src/main.rs     i18n!, actions!, keybindings, theme, window
   src/workspace.rs  root view `Yuki`: workspaces, tabs, panels, palettes, actions

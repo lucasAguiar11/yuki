@@ -63,8 +63,8 @@ jobs:
       matrix:
         arch: [aarch64, x86_64]
     # GPUI renders through Metal: macOS is the only target we ship. The arm64
-    # runner cross-compiles x86_64.
-    runs-on: macos-latest
+    # runner cross-compiles x86_64. macOS 26's Xcode compiles `Yuki.icon`.
+    runs-on: macos-26
     env:
       VERSION: ${{ needs.draft.outputs.version }}
       ARCH: ${{ matrix.arch }}
@@ -96,13 +96,13 @@ jobs:
       - name: Bundle Yuki.app
         run: |
           app=Yuki.app
-          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" icon.iconset
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
           cp "target/$TARGET/release/yuki" "$app/Contents/MacOS/yuki"
-          for s in 16 32 128 256 512; do
-            sips -z $s $s app/assets/icon.png --out "icon.iconset/icon_${s}x${s}.png"
-            sips -z $((s*2)) $((s*2)) app/assets/icon.png --out "icon.iconset/icon_${s}x${s}@2x.png"
-          done
-          iconutil -c icns icon.iconset -o "$app/Contents/Resources/yuki.icns"
+          # Assets.car (light/dark/tinted, macOS 26+) and Yuki.icns (older macOS).
+          xcrun actool app/assets/Yuki.icon --compile "$app/Contents/Resources" \
+            --platform macosx --minimum-deployment-target 12.0 --target-device mac \
+            --app-icon Yuki --output-partial-info-plist /tmp/icon.plist \
+            --output-format human-readable-text --errors --warnings
           cp .github/Info.plist "$app/Contents/Info.plist"
           cp LICENSE NOTICE THIRD-PARTY.html "$app/Contents/Resources/"
           # Seals the bundle: the updater verifies it, arm64 refuses to launch unsigned.

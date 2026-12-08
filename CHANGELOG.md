@@ -1,3 +1,9 @@
+### v0.28.0
+
+##### Features
+
+- App icon with its own dark and tinted variants
+
 ### v0.27.0
 
 ##### Features

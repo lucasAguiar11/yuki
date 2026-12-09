@@ -413,10 +413,11 @@ impl Yuki {
             Some(diff) => diff,
             None => self.render_center(cx),
         };
+        // Clip: a wide row (the meta line) would otherwise paint over the right panel.
         group = group.child(
             resizable_panel()
                 .size_range(px(320.)..Pixels::MAX)
-                .child(center),
+                .child(div().size_full().overflow_hidden().child(center)),
         );
         if right_on {
             let panel = if self.forward_panel {

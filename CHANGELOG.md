@@ -1,3 +1,10 @@
+### v0.31.2
+
+##### Bug Fixes
+
+- Wrap rows and shrink the section list on narrow screens
+- Don't rebuild a tab whose only change is its saved timestamp
+
 ### v0.31.1
 
 ##### Bug Fixes

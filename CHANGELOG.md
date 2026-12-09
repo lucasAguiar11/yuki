@@ -1,3 +1,9 @@
+### v0.31.1
+
+##### Bug Fixes
+
+- Clip the center so wide rows don't paint over the right panel
+
 ### v0.31.0
 
 ##### Features

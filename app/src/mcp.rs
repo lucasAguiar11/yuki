@@ -217,12 +217,19 @@ impl Yuki {
             .retain(|t| requests.iter().any(|r| r.id == t.read(cx).saved.id));
         for tab in self.tabs.clone() {
             let id = tab.read(cx).saved.id.clone();
-            let Some(disk) = requests.iter().find(|r| r.id == id).cloned() else {
+            let Some(mut disk) = requests.iter().find(|r| r.id == id).cloned() else {
                 continue;
             };
             tab.update(cx, |e, cx| {
-                let busy = e.dirty || e.sending || e.saving;
-                if busy || e.saved.updated_at == disk.updated_at {
+                // The store stamps `updatedAt` on write, so the tab's own saves differ by the
+                // stamp alone: rebuilding then would drop focus (⌘↵ dead) and the shown response.
+                let stamp = std::mem::replace(&mut disk.updated_at, e.saved.updated_at.clone());
+                if disk == e.saved {
+                    e.saved.updated_at = stamp;
+                    return;
+                }
+                disk.updated_at = stamp;
+                if e.dirty || e.sending || e.saving {
                     return;
                 }
                 let refocus = e.url_focus(cx).is_focused(window);

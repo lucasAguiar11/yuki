@@ -62,6 +62,7 @@ impl SettingsScreen {
                 .on_click(move |_, window, cx| on_click(window, cx))
         };
         let updates = h_flex()
+            .flex_wrap()
             .gap_2()
             .child(
                 Button::new("check-updates")
@@ -84,6 +85,7 @@ impl SettingsScreen {
             })
             .children(note.map(|(text, color)| div().text_xs().text_color(color).child(text)));
         let license = h_flex()
+            .flex_wrap()
             .gap_3()
             .child("MIT")
             .child(link(

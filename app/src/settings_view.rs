@@ -41,7 +41,9 @@ pub(crate) fn field(
     cx: &App,
 ) -> Div {
     let (muted, faint) = (cx.theme().muted_foreground, ui::faint(cx));
+    // Wraps the control under its label once the screen is too narrow for both.
     h_flex()
+        .flex_wrap()
         .items_start()
         .gap_3()
         .child(
@@ -57,6 +59,7 @@ pub(crate) fn field(
         .child(
             v_flex()
                 .flex_1()
+                .flex_basis(px(200.))
                 .min_w_0()
                 .max_w(px(560.))
                 .gap_1()
@@ -120,9 +123,11 @@ impl SettingsScreen {
                 .child(section.label())
                 .on_click(cx.listener(move |this, _, _, cx| this.select(section, cx)))
         });
+        // Gives way to the section before the section gets squeezed (`render_section` min).
         v_flex()
             .w(px(220.))
-            .flex_none()
+            .min_w(px(140.))
+            .flex_shrink(1.)
             .h_full()
             .bg(sidebar)
             .border_r_1()
@@ -181,7 +186,7 @@ impl SettingsScreen {
             );
         v_flex()
             .flex_1()
-            .min_w_0()
+            .min_w(px(180.))
             .h_full()
             .child(header)
             .when(!self.error.is_empty(), |s| {

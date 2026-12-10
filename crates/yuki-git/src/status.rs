@@ -44,24 +44,33 @@ pub fn status(path: &Path) -> Result<GitStatus, YukiError> {
                 change: GitChange::Conflicted,
                 staged: false,
                 parent_id: None,
+                name: None,
             });
             continue;
         }
 
-        // For a deletion the working file is gone, so recover its parent folder
-        // from HEAD — the frontend needs it to attribute the change to a folder.
-        let parent_id = if st.intersects(Status::WT_DELETED | Status::INDEX_DELETED)
-            && matches!(
-                node_kind,
-                GitNodeKind::Request
-                    | GitNodeKind::WebSocket
-                    | GitNodeKind::Grpc
-                    | GitNodeKind::Folder
-            ) {
-            head_parent_id(&repo, &p)
-        } else {
-            None
-        };
+        // A deletion's working file is gone, so recover its parent folder and name
+        // from HEAD — the panel attributes it to a folder, the commit suggestion
+        // names it. Both are plaintext structural fields, never encrypted.
+        let head = (p.ends_with(".yaml")
+            && st.intersects(Status::WT_DELETED | Status::INDEX_DELETED))
+        .then(|| head_blob(&repo, &p))
+        .flatten();
+        let head = head
+            .as_ref()
+            .and_then(|b| std::str::from_utf8(b.content()).ok());
+        let parent_id = head
+            .filter(|_| {
+                matches!(
+                    node_kind,
+                    GitNodeKind::Request
+                        | GitNodeKind::WebSocket
+                        | GitNodeKind::Grpc
+                        | GitNodeKind::Folder
+                )
+            })
+            .and_then(|t| top_level(t, "folderId"));
+        let name = head.and_then(|t| top_level(t, "name"));
 
         if let Some(change) = index_change(st) {
             files.push(GitFileChange {
@@ -71,6 +80,7 @@ pub fn status(path: &Path) -> Result<GitStatus, YukiError> {
                 change,
                 staged: true,
                 parent_id: parent_id.clone(),
+                name: name.clone(),
             });
         }
         if let Some(change) = worktree_change(st) {
@@ -81,6 +91,7 @@ pub fn status(path: &Path) -> Result<GitStatus, YukiError> {
                 change,
                 staged: false,
                 parent_id,
+                name,
             });
         }
     }
@@ -96,19 +107,12 @@ pub(crate) fn head_blob<'r>(repo: &'r Repository, rel: &str) -> Option<git2::Blo
         .and_then(|e| repo.find_blob(e.id()).ok())
 }
 
-/// Parent folder id of a deleted entity, read from its HEAD blob (the working
-/// file no longer exists). `folderId` is plaintext structural data — never
-/// encrypted — so this works without the crypto layer.
-fn head_parent_id(repo: &Repository, rel: &str) -> Option<String> {
-    let blob = head_blob(repo, rel)?;
-    let text = std::str::from_utf8(blob.content()).ok()?;
-    parse_folder_id(text)
-}
-
-/// Extract the top-level `folderId` from a flat entity YAML (serde_yaml emits
-/// top-level keys at column 0). Avoids a YAML dependency for one plaintext field.
-fn parse_folder_id(yaml: &str) -> Option<String> {
-    let rest = yaml.lines().find_map(|l| l.strip_prefix("folderId:"))?;
+/// A top-level scalar from a flat entity YAML (serde_yaml emits top-level keys
+/// at column 0). Avoids a YAML dependency for a couple of plaintext fields.
+fn top_level(yaml: &str, key: &str) -> Option<String> {
+    let rest = yaml
+        .lines()
+        .find_map(|l| l.strip_prefix(key)?.strip_prefix(':'))?;
     let v = rest.trim().trim_matches(['"', '\'']);
     if v.is_empty() || v == "null" || v == "~" {
         None

@@ -209,18 +209,44 @@ fn composer(yuki: &Yuki, view: &GitView, cx: &mut Context<Yuki>) -> impl IntoEle
         "commit".into()
     };
     let blocked = yuki.git.busy.is_some() || !view.conflicts.is_empty();
+    let suggestion = (!yuki.git.has_message)
+        .then(|| yuki.commit_suggestion())
+        .filter(|s| !s.is_empty());
+    let ready = yuki.git.has_message || suggestion.is_some();
+    // `↵ feat(payments): add refund` — ↵ commits it, a click puts it in the box.
+    let suggest = suggestion.map(|text| {
+        let (muted, fg) = (ui::faint(cx), cx.theme().foreground);
+        div()
+            .id("git-suggest")
+            .text_xs()
+            .font_family(cx.theme().mono_font_family.clone())
+            .text_color(muted)
+            .hover(move |s| s.text_color(fg))
+            .cursor_pointer()
+            .truncate()
+            .child(format!("↵ {text}"))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                if let Some(i) = &this.git.inputs {
+                    i.message
+                        .update(cx, |s, cx| s.set_value(text.clone(), window, cx));
+                }
+                this.git.has_message = true;
+                cx.notify();
+            }))
+    });
     v_flex().child(section(summary.join(" · "), cx)).child(
         v_flex()
             .px_3()
             .gap_1p5()
             .child(Input::new(&inputs.message).small())
+            .children(suggest)
             .child(
                 Button::new("git-commit")
                     .small()
                     .primary()
                     .w_full()
                     .label(format!("{label} ({n})"))
-                    .disabled(!yuki.git.has_message || blocked)
+                    .disabled(!ready || blocked)
                     .on_click(
                         cx.listener(|this, _, window, cx| this.git_commit_button(window, cx)),
                     ),

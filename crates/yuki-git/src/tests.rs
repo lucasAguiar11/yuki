@@ -76,6 +76,25 @@ fn untracked_then_staged_then_committed() {
 }
 
 #[test]
+fn deleted_entity_keeps_its_name_and_folder() {
+    let (_d, path) = setup();
+    write(
+        &path,
+        "req_a.yaml",
+        "id: a\nfolderId: f1\nname: 'list: posts'\nheaders:\n- name: Accept\n",
+    );
+    stage_all(&path).unwrap();
+    commit(&path, "add a", None).unwrap();
+    fs::remove_file(path.join("req_a.yaml")).unwrap();
+
+    let st = status(&path).unwrap();
+    let f = st.files.iter().find(|f| f.path == "req_a.yaml").unwrap();
+    assert_eq!(f.change, GitChange::Deleted);
+    assert_eq!(f.name.as_deref(), Some("list: posts"));
+    assert_eq!(f.parent_id.as_deref(), Some("f1"));
+}
+
+#[test]
 fn entity_diff_shows_new_file_as_additions() {
     let (_d, path) = setup();
     write(&path, "req_a.yaml", "id: a\nname: A\n");

@@ -214,6 +214,7 @@ mod tests {
             change,
             staged: false,
             parent_id: parent.map(Into::into),
+            name: None,
         };
         let tree = [folder("a", None), folder("b", Some("a")), folder("c", None)];
         let req: HttpRequest = serde_json::from_value(serde_json::json!({

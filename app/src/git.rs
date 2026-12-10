@@ -183,7 +183,6 @@ impl Yuki {
                 )
             };
         let subs = [
-            on_enter(cx, window, &inputs.message, Self::git_commit),
             on_enter(cx, window, &inputs.branch, Self::git_new_branch),
             on_enter(cx, window, &inputs.remote, Self::git_set_remote),
             on_enter(cx, window, &inputs.email, |this, _, window, cx| {
@@ -191,16 +190,21 @@ impl Yuki {
             }),
         ];
         self.git.subs.extend(subs);
-        // Re-render only when the box flips between empty and not (button state).
+        // ↵ on an empty box commits the suggestion; re-render only when the box
+        // flips between empty and not (button + suggestion line).
         self.git.subs.push(cx.subscribe_in(
             &inputs.message,
             window,
-            |this, input, ev: &InputEvent, _, cx| {
-                let has = !input.read(cx).value().trim().is_empty();
-                if matches!(ev, InputEvent::Change) && has != this.git.has_message {
-                    this.git.has_message = has;
-                    cx.notify();
+            |this, input, ev: &InputEvent, window, cx| match ev {
+                InputEvent::PressEnter { .. } => this.git_commit_button(window, cx),
+                InputEvent::Change => {
+                    let has = !input.read(cx).value().trim().is_empty();
+                    if has != this.git.has_message {
+                        this.git.has_message = has;
+                        cx.notify();
+                    }
                 }
+                _ => {}
             },
         ));
         self.git.inputs = Some(inputs);

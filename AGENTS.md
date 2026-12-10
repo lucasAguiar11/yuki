@@ -79,7 +79,7 @@ site/             GitHub Pages landing (static HTML/CSS/JS, real app screenshots
 - Request variations (`variations` + `activeVariation` in `req_{id}.yaml`, ADR-20261015): independent copies of url/params/headers/body/auth (a missing field falls back to the base). `HttpRequest::effective`/`shown` is the only overlay — `send_http` applies it after loading, so history and snapshots never hold variations; secret walkers use `auths_mut()`.
 - Environments: `shared: false` lives in `envs-local/` (never in git); `shared: true` goes to the workspace folder (gets committed). On the screen, never save rows that weren't loaded from the current environment (`EnvScreen::show` vs `select`) — it overwrites its variables.
 - Keychain service: `yuki`. The key file is the fallback (and what import brings).
-- Git: each `workspaces/{id}` is its own repository (Voleeo model), via `yuki-git` (libgit2, no git install needed). Panel ⌘⇧G (`git.rs` state/background ops, `git_ops.rs` actions, `git_panel.rs` UI). Pull conflict: pick one side's whole file; the disk never holds `<<<<<<<`.
+- Git: each `workspaces/{id}` is its own repository (Voleeo model), via `yuki-git` (libgit2, no git install needed). Panel ⌘⇧G (`git.rs` state/background ops, `git_ops.rs` actions, `git_panel.rs` UI, `commit_msg.rs` the Conventional Commits subject offered under an empty message box — ↵ commits it, a click edits it). Pull conflict: pick one side's whole file; the disk never holds `<<<<<<<`.
 
 ## Commands
 

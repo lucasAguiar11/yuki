@@ -34,7 +34,10 @@ impl Yuki {
 
     pub fn git_commit_button(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(i) = &self.git.inputs else { return };
-        let message = i.message.read(cx).value().trim().to_string();
+        let mut message = i.message.read(cx).value().trim().to_string();
+        if message.is_empty() {
+            message = self.commit_suggestion();
+        }
         if message.is_empty() {
             self.git.error = t!("write the commit message").into_owned().into();
             cx.notify();

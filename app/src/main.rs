@@ -17,6 +17,7 @@ mod changelog;
 mod chrome;
 mod client_cert;
 mod clip_curl;
+mod commit_msg;
 mod complete;
 mod complete_view;
 mod counters_view;

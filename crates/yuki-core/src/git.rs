@@ -47,6 +47,9 @@ pub struct GitFileChange {
     /// `None` for non-deletions, root-level items, and non-foldered kinds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent_id: Option<String>,
+    /// Name of a DELETED entity, from its HEAD YAML (same reason as `parent_id`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 #[derive(Type, Serialize, Deserialize, Debug, Clone)]

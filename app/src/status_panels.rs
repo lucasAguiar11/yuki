@@ -159,3 +159,16 @@ pub fn render(yuki: &Yuki, range: std::ops::Range<usize>, cx: &App) -> impl Into
             }),
     )
 }
+
+/// ✕ at the end of a panel's header: the panel's own toggle, like its shortcut.
+pub fn close(id: &'static str, action: impl Action, cx: &App) -> impl IntoElement {
+    let (muted, fg) = (cx.theme().muted_foreground, cx.theme().foreground);
+    div()
+        .id(id)
+        .flex_none()
+        .cursor_pointer()
+        .text_color(muted)
+        .hover(move |s| s.text_color(fg))
+        .child("✕")
+        .on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx))
+}

@@ -115,7 +115,12 @@ pub fn render(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
                 h.child(link("fw-stop-all", t!("■ all").into_owned(), cx).on_click(
                     move |_, _, cx| forwards::entity(cx).update(cx, |f, cx| f.stop_ws(&ws, cx)),
                 ))
-            });
+            })
+            .child(crate::status_panels::close(
+                "fw-close",
+                crate::ToggleForwards,
+                cx,
+            ));
     let body = if list.is_empty() {
         div()
             .px_3()

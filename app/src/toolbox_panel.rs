@@ -222,7 +222,13 @@ pub fn render(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
         .text_xs()
         .font_family(theme.mono_font_family.clone())
         .text_color(theme.muted_foreground)
-        .child(t!("toolbox").into_owned());
+        .child(t!("toolbox").into_owned())
+        .child(div().flex_1())
+        .child(crate::status_panels::close(
+            "toolbox-close",
+            crate::ToggleToolbox,
+            cx,
+        ));
     v_flex()
         .size_full()
         .bg(theme.sidebar)

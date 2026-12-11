@@ -74,7 +74,12 @@ pub fn render(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
         .child("git")
         .children(branch)
         .child(div().flex_1())
-        .children(yuki.git.busy.map(|b| div().child(t!(b).into_owned())));
+        .children(yuki.git.busy.map(|b| div().child(t!(b).into_owned())))
+        .child(crate::status_panels::close(
+            "git-close",
+            crate::ToggleGit,
+            cx,
+        ));
     let shell = v_flex().size_full().bg(bg).child(header);
 
     let (Some(view), Some(_)) = (&yuki.git.view, &yuki.git.inputs) else {

@@ -45,7 +45,12 @@ pub fn render(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
                 .flex_none()
                 .px_3()
                 .text_color(theme.muted_foreground)
-                .child(t!("inbox").into_owned()),
+                .child(div().flex_1().child(t!("inbox").into_owned()))
+                .child(crate::status_panels::close(
+                    "inbox-close",
+                    crate::ToggleInbox,
+                    cx,
+                )),
         )
         .child(content)
 }

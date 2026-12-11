@@ -25,10 +25,11 @@ pub fn render(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
     let header = h_flex()
         .h(px(30.))
         .px_3()
-        .justify_between()
+        .gap_3()
         .text_xs()
         .text_color(theme.muted_foreground)
         .child(t!("variables"))
+        .child(div().flex_1())
         .child(
             h_flex()
                 .id("reveal")
@@ -49,7 +50,12 @@ pub fn render(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
                     this.reveal = !this.reveal;
                     cx.notify();
                 })),
-        );
+        )
+        .child(crate::status_panels::close(
+            "vars-close",
+            crate::ToggleVars,
+            cx,
+        ));
     let shell = v_flex().size_full().bg(theme.sidebar).child(header);
 
     let Some(editor) = yuki.tabs.get(yuki.active).map(|e| e.read(cx)) else {

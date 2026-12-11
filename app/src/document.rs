@@ -192,7 +192,12 @@ impl RequestEditor {
                     .font_weight(FontWeight::SEMIBOLD)
                     .font_family(theme.mono_font_family.clone())
                     .text_color(ui::method_color(&self.saved.method, cx))
-                    .child(Select::new(&self.method).appearance(false)),
+                    // Wide enough for OPTIONS: the menu would take the trigger's width.
+                    .child(
+                        Select::new(&self.method)
+                            .appearance(false)
+                            .menu_width(px(120.)),
+                    ),
             )
             .child(
                 div()

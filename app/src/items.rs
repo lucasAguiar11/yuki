@@ -4,7 +4,7 @@
 
 use gpui_kit::component::{button::ButtonVariant, dialog::AlertDialog, WindowExt as _};
 use gpui_kit::*;
-use yuki_core::{HttpRequest, YukiError};
+use yuki_core::{AuthConfig, HttpRequest, YukiError};
 use yuki_storage::RequestStore;
 
 use crate::{backend::WorkspaceData, tree, workspace::Yuki};
@@ -257,5 +257,55 @@ impl Yuki {
             root.focus(window, cx);
             window.open_alert_dialog(cx, build);
         });
+    }
+}
+
+/// A ⌘N request nobody filled in: default name, no URL, nothing else set.
+/// Closing its tab deletes it, so stray ⌘Ns leave nothing in the tree.
+pub fn untouched(r: &HttpRequest, notes: &str) -> bool {
+    r.name == t!("new request")
+        && r.method == "GET"
+        && r.url.trim().is_empty()
+        && r.parameters.is_empty()
+        && r.headers.is_empty()
+        && r.body.is_none()
+        && matches!(r.auth, AuthConfig::None | AuthConfig::Inherit { .. })
+        && r.variations.is_empty()
+        && notes.trim().is_empty()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::untouched;
+    use yuki_core::{AuthConfig, HttpRequest};
+
+    #[test]
+    fn only_a_blank_new_request_is_untouched() {
+        let mut r = HttpRequest {
+            id: "r".into(),
+            request_type: "api".into(),
+            model: "http_request".into(),
+            workspace_id: "w".into(),
+            folder_id: None,
+            method: "GET".into(),
+            name: "new request".into(),
+            url: String::new(),
+            parameters: vec![],
+            headers: vec![],
+            body: None,
+            auth: AuthConfig::Inherit {
+                from: Default::default(),
+            },
+            order: 0.,
+            created_at: String::new(),
+            updated_at: String::new(),
+            variations: vec![],
+            active_variation: None,
+            settings: Default::default(),
+        };
+        assert!(untouched(&r, ""));
+        assert!(!untouched(&r, "a note"));
+        r.url = "http://x".into();
+        assert!(!untouched(&r, ""));
     }
 }

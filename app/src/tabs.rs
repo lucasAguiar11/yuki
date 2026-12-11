@@ -265,14 +265,17 @@ impl Yuki {
     ) {
         let anchors = [self.active, ix].map(|i| self.tabs.get(i).cloned());
         let mut i = 0;
+        let mut closed = Vec::new();
         self.tabs.retain(|t| {
             let k = keep(i);
             i += 1;
             if !k {
                 t.update(cx, |e, cx| e.save(cx));
+                closed.push(t.clone());
             }
             k
         });
+        self.discard_blank(&closed, window, cx);
         self.active = anchors
             .iter()
             .flatten()

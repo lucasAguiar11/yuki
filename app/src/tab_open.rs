@@ -78,10 +78,34 @@ impl Yuki {
         }
         // Closing never loses edits: flush a dirty tab first.
         self.tabs[ix].update(cx, |e, cx| e.save(cx));
-        self.tabs.remove(ix);
+        let closed = self.tabs.remove(ix);
+        self.discard_blank(&[closed], window, cx);
         self.active = self.active.min(self.tabs.len().saturating_sub(1));
         self.focus_active(window, cx);
         cx.notify();
+    }
+
+    /// Closed tabs of ⌘N requests nobody filled in leave no file behind.
+    pub(crate) fn discard_blank(
+        &mut self,
+        closed: &[Entity<crate::editor::RequestEditor>],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let blank: Vec<String> = (closed.iter().map(|t| t.read(cx)))
+            .filter(|e| crate::items::untouched(&e.draft(cx), &e.notes_text(cx)))
+            .map(|e| e.saved.id.clone())
+            .collect();
+        if blank.is_empty() {
+            return;
+        }
+        let op: crate::items::Op = Box::new(move |s, ws| {
+            for id in &blank {
+                s.delete_request(ws, id)?;
+            }
+            Ok(None)
+        });
+        self.mutate(false, op, window, cx);
     }
 
     pub fn activate_tab(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {

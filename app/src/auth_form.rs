@@ -136,16 +136,22 @@ impl AuthForm {
                 slots.push(Slot::Pick(value.into()));
                 continue;
             }
+            // A template isn't a secret, and masked you can't check what you typed.
+            let secret = field.ty == Ty::Secret;
             let input = cx.new(|cx| {
-                let mut s = InputState::new(window, cx).masked(field.ty == Ty::Secret);
+                let mut s = InputState::new(window, cx).masked(secret && !value.contains("{{"));
                 s.set_value(vars::content(&value), window, cx);
                 s
             });
             self._subs.push(cx.subscribe_in(
                 &input,
                 window,
-                |this: &mut H, input, ev: &InputEvent, window, cx| {
+                move |this: &mut H, input, ev: &InputEvent, window, cx| {
                     if matches!(ev, InputEvent::Change) {
+                        // ponytail: one way; the eye masks it again if wanted.
+                        if secret && input.read(cx).value().contains("{{") {
+                            input.update(cx, |s, cx| s.set_masked(false, window, cx));
+                        }
                         this.auth_typed(input, window, cx);
                         this.auth_edited(cx);
                     }

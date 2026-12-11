@@ -1,3 +1,26 @@
+### v0.33.0
+
+##### Features
+
+- Delete an untouched new request when its tab closes
+- Show settings and environments as a tab
+- Add a close button to side panels
+- Open requests in their own tab and fold folders on click
+- New requests inherit their folder's auth
+- Show JSON lists as a table with filter and pager
+
+##### Bug Fixes
+
+- Upgrade rsa to 0.10 against timing attacks
+- Bump rustls and cookie for security advisories
+- Keep the editor open on tab clicks and show it for unsent requests
+- Lowercase command names
+- Show templates in secret fields unmasked
+- Widen the method menu so OPTIONS fits
+- Log the automatic Content-Type header
+- Suggest a free name and confirm before replacing a variable
+- Reuse a source's stored response instead of re-sending it
+
 ### v0.32.0
 
 ##### Features

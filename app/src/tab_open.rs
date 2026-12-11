@@ -95,10 +95,28 @@ impl Yuki {
     }
 
     /// Settings, environments, import/export: picking a request means seeing it.
-    fn close_screens(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn close_screens(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.close_settings(window, cx);
         self.close_envs(window, cx);
         self.close_transfer(window, cx);
+    }
+
+    /// The open screen's tab label, if one is open.
+    pub(crate) fn screen_label(&self) -> Option<String> {
+        let label = match (&self.transfer, &self.settings, &self.env_screen) {
+            (Some((v, _)), _, _)
+                if v.clone()
+                    .downcast::<crate::import_view::ImportScreen>()
+                    .is_ok() =>
+            {
+                t!("import")
+            }
+            (Some(_), _, _) => t!("export"),
+            (_, Some(_), _) => t!("settings"),
+            (_, _, Some(_)) => t!("environments"),
+            _ => return None,
+        };
+        Some(label.into_owned())
     }
 
     /// Keyboard-first: the active tab's URL bar owns focus, else the root.

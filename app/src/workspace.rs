@@ -331,14 +331,20 @@ impl Yuki {
     }
 
     fn render_center(&self, cx: &mut Context<Self>) -> AnyElement {
-        if let Some((screen, _)) = &self.transfer {
-            return screen.clone().into_any_element();
-        }
-        if let Some((screen, _)) = &self.settings {
-            return screen.clone().into_any_element();
-        }
-        if let Some((screen, _)) = &self.env_screen {
-            return screen.clone().into_any_element();
+        // A screen shows as the last tab: the open requests stay in sight and
+        // one click goes back to them.
+        let screen = match (&self.transfer, &self.settings, &self.env_screen) {
+            (Some((s, _)), _, _) => Some(s.clone()),
+            (_, Some((s, _)), _) => Some(s.clone().into()),
+            (_, _, Some((s, _))) => Some(s.clone().into()),
+            _ => None,
+        };
+        if let Some(screen) = screen {
+            return v_flex()
+                .size_full()
+                .child(tabs::render(self, cx))
+                .child(div().flex_1().min_h_0().child(screen))
+                .into_any_element();
         }
         if let Some((view, _)) = self.scope.as_ref().filter(|_| self.scope_active) {
             return v_flex()

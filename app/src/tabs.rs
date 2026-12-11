@@ -33,13 +33,15 @@ pub fn render(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
             cx.notify();
         }
     }
+    let screen = yuki.screen_label();
+    let on_screen = screen.is_some();
     let theme = cx.theme();
     let drop_line = theme.ring;
     let last = yuki.tabs.len().saturating_sub(1);
     let this = cx.entity().downgrade();
     let tabs = yuki.tabs.iter().enumerate().map(|(ix, editor)| {
         let e = editor.read(cx);
-        let active = ix == yuki.active && !yuki.scope_active;
+        let active = ix == yuki.active && !yuki.scope_active && !on_screen;
         let group = SharedString::from(format!("tab-{ix}"));
         let close = div()
             .id(("close", ix))
@@ -127,7 +129,7 @@ pub fn render(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
     });
     // The folder/workspace tab, after the requests.
     let scope = yuki.scope_label(cx).map(|label| {
-        let active = yuki.scope_active;
+        let active = yuki.scope_active && !on_screen;
         h_flex()
             .id("tab-scope")
             .group("tab-scope")
@@ -173,10 +175,44 @@ pub fn render(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
                     })),
             )
             .on_click(cx.listener(|this, _, window, cx| {
+                this.close_screens(window, cx);
                 this.scope_active = true;
                 this.focus_active(window, cx);
                 cx.notify();
             }))
+    });
+    // Settings / environments / import / export, open: the active tab, last.
+    let screen_tab = screen.map(|label| {
+        h_flex()
+            .id("tab-screen")
+            .h_full()
+            .pl_3()
+            .pr_1p5()
+            .gap_2()
+            .text_xs()
+            .border_r_1()
+            .border_color(theme.border)
+            .bg(theme.tab_active)
+            .text_color(theme.tab_active_foreground)
+            .child(label)
+            .child(
+                div()
+                    .id("close-screen")
+                    .size(px(16.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .rounded(theme.radius)
+                    .text_color(theme.muted_foreground)
+                    .hover(|s| s.bg(theme.secondary_hover).text_color(theme.foreground))
+                    .child(IconName::Close)
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.close_screens(window, cx);
+                        this.focus_active(window, cx);
+                        cx.notify();
+                    })),
+            )
     });
     h_flex()
         .id("tabs")
@@ -187,6 +223,7 @@ pub fn render(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
         .overflow_x_scroll()
         .children(tabs.collect::<Vec<_>>())
         .children(scope)
+        .children(screen_tab)
         // Filler carries the bottom rule the active tab omits.
         .child(
             div()

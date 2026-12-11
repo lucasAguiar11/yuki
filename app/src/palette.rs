@@ -57,9 +57,9 @@ fn target(id: String, alt: bool, cx: &App) -> Target {
 
 fn workspace_title(alt: bool, cx: &App) -> String {
     if crate::prefs::Prefs::new_window(alt, cx) {
-        t!("Open workspace in new window…").into_owned()
+        t!("open workspace in new window…").into_owned()
     } else {
-        t!("Switch workspace…").into_owned()
+        t!("switch workspace…").into_owned()
     }
 }
 
@@ -117,7 +117,7 @@ impl Palette {
         let on_confirm = this.clone();
         let placeholder = match &self.kind {
             Kind::Requests => t!("Go to request…"),
-            Kind::Commands => t!("Run command…"),
+            Kind::Commands => t!("run command…"),
             Kind::Workspaces => workspace_title(false, cx).into(),
             Kind::NewWindow => workspace_title(true, cx).into(),
             Kind::Move(_) => t!("Move to…"),
@@ -257,48 +257,48 @@ impl Yuki {
                     )
                 };
                 vec![
-                    action(&t!("Send request"), Box::new(Send)),
-                    action(&t!("Save"), Box::new(Save)),
-                    action(&t!("New request"), Box::new(NewRequest)),
-                    action(&t!("New folder"), Box::new(NewFolder)),
-                    action(&t!("Rename request"), Box::new(RenameItem)),
-                    action(&t!("Duplicate request"), Box::new(DuplicateItem)),
-                    action(&t!("Copy as cURL"), Box::new(CopyAsCurl)),
-                    action(&t!("Copy for LLM"), Box::new(CopyForLlm)),
-                    action(&t!("Move request to…"), Box::new(MoveItem)),
-                    action(&t!("Delete request"), Box::new(DeleteItem)),
-                    action(&t!("Close tab"), Box::new(CloseTab)),
-                    action(&t!("Toggle sidebar"), Box::new(ToggleSidebar)),
+                    action(&t!("send request"), Box::new(Send)),
+                    action(&t!("save"), Box::new(Save)),
+                    action(&t!("new request"), Box::new(NewRequest)),
+                    action(&t!("new folder"), Box::new(NewFolder)),
+                    action(&t!("rename request"), Box::new(RenameItem)),
+                    action(&t!("duplicate request"), Box::new(DuplicateItem)),
+                    action(&t!("copy as cURL"), Box::new(CopyAsCurl)),
+                    action(&t!("copy for LLM"), Box::new(CopyForLlm)),
+                    action(&t!("move request to…"), Box::new(MoveItem)),
+                    action(&t!("delete request"), Box::new(DeleteItem)),
+                    action(&t!("close tab"), Box::new(CloseTab)),
+                    action(&t!("toggle sidebar"), Box::new(ToggleSidebar)),
                     action(
-                        &t!("Response beside / below the request"),
+                        &t!("response beside / below the request"),
                         Box::new(ToggleLayout),
                     ),
-                    action("Git: commit, branches, pull/push…", Box::new(ToggleGit)),
+                    action("git: commit, branches, pull/push…", Box::new(ToggleGit)),
                     action(
-                        &t!("Toolbox: base64, jwt, hash, password, qr…"),
+                        &t!("toolbox: base64, jwt, hash, password, qr…"),
                         Box::new(crate::ToggleToolbox),
                     ),
                     action(
-                        &t!("Webhook inbox: receive requests on a public url…"),
+                        &t!("webhook inbox: receive requests on a public url…"),
                         Box::new(crate::ToggleInbox),
                     ),
-                    action(&t!("Environments and variables…"), Box::new(OpenEnvs)),
+                    action(&t!("environments and variables…"), Box::new(OpenEnvs)),
                     action(
-                        &t!("Port forwards: kubectl and ssh to localhost…"),
+                        &t!("port forwards: kubectl and ssh to localhost…"),
                         Box::new(crate::ToggleForwards),
                     ),
-                    action(&t!("Settings…"), Box::new(OpenSettings)),
-                    action(&t!("Check for updates…"), Box::new(CheckUpdates)),
-                    action(&t!("About Yuki"), Box::new(OpenAbout)),
-                    action(&t!("Connect an AI agent (MCP)…"), Box::new(OpenMcp)),
-                    action(&t!("Go to request…"), Box::new(OpenRequests)),
+                    action(&t!("settings…"), Box::new(OpenSettings)),
+                    action(&t!("check for updates…"), Box::new(CheckUpdates)),
+                    action(&t!("about Yuki"), Box::new(OpenAbout)),
+                    action(&t!("connect an AI agent (MCP)…"), Box::new(OpenMcp)),
+                    action(&t!("go to request…"), Box::new(OpenRequests)),
                     action(&workspace_title(false, cx), Box::new(OpenWorkspaces)),
                     action(&workspace_title(true, cx), Box::new(OpenWorkspaceInWindow)),
-                    action(&t!("Report a bug…"), Box::new(ReportBug)),
-                    action(&t!("Open folder as workspace…"), Box::new(OpenFolder)),
-                    action(&t!("Import collection…"), Box::new(ImportCollection)),
-                    action(&t!("Export workspace…"), Box::new(ExportWorkspace)),
-                    action(&t!("Import workspaces from Voleeo"), Box::new(ImportVoleeo)),
+                    action(&t!("report a bug…"), Box::new(ReportBug)),
+                    action(&t!("open folder as workspace…"), Box::new(OpenFolder)),
+                    action(&t!("import collection…"), Box::new(ImportCollection)),
+                    action(&t!("export workspace…"), Box::new(ExportWorkspace)),
+                    action(&t!("import workspaces from Voleeo"), Box::new(ImportVoleeo)),
                 ]
             }
             Kind::Workspaces => {

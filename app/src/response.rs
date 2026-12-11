@@ -13,8 +13,9 @@ use crate::{
     sent, ui, CaptureField, CopyForLlm, CopySelector,
 };
 
-/// Body text for the read-only viewer + highlighter language.
-pub fn body_for_editor(resp: &HttpResponse) -> (String, &'static str) {
+/// Body text for the read-only viewer + highlighter language; `expand`
+/// opens JSON kept inside string fields (`json_view::expand`).
+pub fn body_for_editor(resp: &HttpResponse, expand: bool) -> (String, &'static str) {
     if !resp.sse_frames.is_empty() {
         let frames = resp
             .sse_frames
@@ -28,7 +29,10 @@ pub fn body_for_editor(resp: &HttpResponse) -> (String, &'static str) {
             "text",
         );
     }
-    if let Ok(v) = serde_json::from_str::<serde_json::Value>(&resp.body) {
+    if let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&resp.body) {
+        if expand {
+            crate::json_view::expand(&mut v);
+        }
         let pretty = serde_json::to_string_pretty(&v).unwrap_or_else(|_| resp.body.clone());
         return (pretty, "json");
     }
@@ -49,15 +53,17 @@ fn is_csv(resp: &HttpResponse) -> bool {
     resp.body_is_text && crate::csv::is_csv(crate::binary::content_type(resp))
 }
 
-/// HTML renders as a page, CSV as a table.
-fn has_preview(resp: &HttpResponse) -> bool {
-    resp.body_is_text && crate::binary::content_type(resp) == "text/html" || is_csv(resp)
+/// HTML renders as a page; CSV and a JSON list of objects as a table.
+fn has_preview(editor: &RequestEditor, resp: &HttpResponse) -> bool {
+    resp.body_is_text && crate::binary::content_type(resp) == "text/html"
+        || is_csv(resp)
+        || editor.json_table.is_some()
 }
 
 /// The tab actually shown: preview falls back to body when there's nothing to preview.
 fn shown_tab(editor: &RequestEditor, resp: &HttpResponse) -> RespTab {
     match editor.resp_tab {
-        RespTab::Preview if !has_preview(resp) => RespTab::Body,
+        RespTab::Preview if !has_preview(editor, resp) => RespTab::Body,
         t => t,
     }
 }
@@ -133,16 +139,19 @@ pub fn render(editor: &RequestEditor, cx: &mut Context<RequestEditor>) -> AnyEle
                     })
                     .into_any_element()
             }
-            RespTab::Preview if is_csv(resp) => crate::csv::render(&resp.body, cx),
+            RespTab::Preview if is_csv(resp) => crate::csv::render(&resp.body, editor, cx),
             RespTab::Preview if editor.embedded.is_some() => {
                 crate::binary::render(editor, resp, cx)
             }
-            RespTab::Preview => TextView::html("resp-html", resp.body.clone())
-                .scrollable(true)
-                .selectable(true)
-                .size_full()
-                .px_4()
-                .into_any_element(),
+            RespTab::Preview => match &editor.json_table {
+                Some(_) => crate::json_table::render(editor, cx),
+                None => TextView::html("resp-html", resp.body.clone())
+                    .scrollable(true)
+                    .selectable(true)
+                    .size_full()
+                    .px_4()
+                    .into_any_element(),
+            },
             RespTab::Headers => headers_table(resp, cx),
             // A load run's answer lists its sends; any other, its own events.
             RespTab::Log if !resp.load_log.is_empty() => crate::load_log::render(
@@ -311,7 +320,7 @@ fn strip(editor: &RequestEditor, cx: &mut Context<RequestEditor>) -> impl IntoEl
             .children(at.map(|t| div().text_color(ui::faint(cx)).child(t)))
             .child(div().w(px(16.)))
             .child(tab("resp-body", "body".into(), RespTab::Body, cx))
-            .when(has_preview(resp), |r| {
+            .when(has_preview(editor, resp), |r| {
                 r.child(tab(
                     "resp-preview",
                     t!("preview").into_owned(),
@@ -326,6 +335,10 @@ fn strip(editor: &RequestEditor, cx: &mut Context<RequestEditor>) -> impl IntoEl
                 cx,
             ))
             .child(tab("resp-log", "log".into(), RespTab::Log, cx))
+            .when(
+                editor.nested_json && shown_tab(editor, resp) == RespTab::Body,
+                |r| r.child(crate::json_view::toggle(editor, cx)),
+            )
             // Outside the log itself: clicks there start a selection.
             .when(shown_tab(editor, resp) == RespTab::Log, |r| {
                 let (sent, reveal) = (editor.sent.as_ref(), editor.reveal_tokens);

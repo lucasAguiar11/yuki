@@ -52,11 +52,18 @@ impl RequestEditor {
             return;
         }
         self.caret_at = Some(cursor);
+        // The path comes from the shown text, the value from the body as
+        // received: a field inside an expanded string (`json_view`) has none,
+        // so it can't become a variable that never resolves.
+        let raw = match &self.response {
+            Some(Ok(r)) => r.body.as_str(),
+            _ => return,
+        };
         // The root (caret at the top) isn't a field worth naming.
         self.caret = json_path_at(&text, cursor)
             .filter(|p| p != "$")
             .and_then(|path| {
-                let value = select_json(&text, &path)?;
+                let value = select_json(raw, &path)?;
                 Some(CaretField { path, value })
             });
         cx.notify();

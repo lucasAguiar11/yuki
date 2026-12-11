@@ -149,6 +149,27 @@ impl Table {
         self.rows.splice(at..at, new);
     }
 
+    /// Sets the enabled row named `name` to `value`, or adds one (the JSON
+    /// table's pager writing `page`).
+    pub fn set_pair(
+        &mut self,
+        name: &str,
+        value: &str,
+        window: &mut Window,
+        cx: &mut Context<RequestEditor>,
+    ) {
+        let row = self
+            .filled()
+            .iter()
+            .find(|r| r.field.enabled && r.name.read(cx).value().as_ref() == name);
+        match row {
+            Some(r) => r
+                .value
+                .update(cx, |s, cx| s.set_value(vars::content(value), window, cx)),
+            None => self.append_pairs(vec![(name.into(), value.into())], window, cx),
+        }
+    }
+
     fn filled(&self) -> &[Row] {
         &self.rows[..self.rows.len() - 1]
     }

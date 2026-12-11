@@ -123,6 +123,18 @@ pub struct RequestEditor {
     pub history: Vec<StoredHttpResponseSummary>,
     /// The shown body parsed as JSON (fields can become variables).
     pub response_json: bool,
+    /// Its first list of objects as preview rows (`json_view::table`).
+    pub(crate) json_table: Option<crate::table_view::Table>,
+    /// Some string field holds JSON; `expand_nested` shows it opened.
+    pub(crate) nested_json: bool,
+    pub(crate) expand_nested: bool,
+    /// The JSON table's row filter and the body's page count (`json_table`).
+    pub(crate) table_filter: Entity<InputState>,
+    pub(crate) total_pages: Option<u64>,
+    /// The CSV/JSON preview table's scroll (its always-on scrollbars).
+    pub(crate) table_scroll: ScrollHandle,
+    /// The preview table's clicked cell (row in the whole table, column).
+    pub(crate) table_cell: Option<(usize, usize)>,
     pub(crate) capture: Option<crate::capture_view::Capture>,
     /// The JSON field under the response caret, and the caret it was read at.
     pub(crate) caret: Option<crate::capture_view::CaretField>,
@@ -219,6 +231,7 @@ impl RequestEditor {
                 .placeholder(t!("markdown notes: what it's for, quirks, example values…"))
         });
         let response_body = cx.new(|cx| EditorState::new(window, cx).language("json"));
+        let table_filter = cx.new(|cx| InputState::new(window, cx).placeholder(t!("filter rows")));
 
         let mut _subs = vec![
             cx.subscribe_in(
@@ -259,6 +272,11 @@ impl RequestEditor {
         _subs.extend(settings_subs);
         _subs.push(cx.subscribe_in(&notes, window, Self::on_input));
         _subs.push(cx.observe(&response_body, |this, _, cx| this.track_caret(cx)));
+        _subs.push(cx.subscribe(&table_filter, |_, _, ev: &InputEvent, cx| {
+            if matches!(ev, InputEvent::Change) {
+                cx.notify()
+            }
+        }));
         let has_body = shown
             .body
             .as_ref()
@@ -313,6 +331,13 @@ impl RequestEditor {
             log_open: HashSet::new(),
             history: vec![],
             response_json: false,
+            json_table: None,
+            nested_json: false,
+            expand_nested: false,
+            table_filter,
+            total_pages: None,
+            table_scroll: ScrollHandle::new(),
+            table_cell: None,
             capture: None,
             caret: None,
             caret_at: None,
@@ -658,9 +683,22 @@ impl RequestEditor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.json_table = None;
+        self.nested_json = false;
+        self.total_pages = None;
+        self.table_cell = None;
         if let Ok(resp) = &result {
-            let (text, lang) = response::body_for_editor(resp);
+            let (text, lang) = response::body_for_editor(resp, self.expand_nested);
             self.response_json = lang == "json";
+            if let Some(v) = self
+                .response_json
+                .then(|| serde_json::from_str::<serde_json::Value>(&resp.body).ok())
+                .flatten()
+            {
+                self.json_table = crate::json_view::table(&v, crate::csv::MAX_ROWS);
+                self.nested_json = crate::json_view::has_nested(&v);
+                self.total_pages = crate::json_table::total_pages(&v);
+            }
             self.response_body.update(cx, |s, cx| {
                 s.set_highlighter(lang, cx);
                 s.set_value(text, window, cx);

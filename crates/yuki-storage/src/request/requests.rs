@@ -124,7 +124,11 @@ impl RequestStore {
             parameters: vec![],
             headers: vec![],
             body: None,
-            auth: AuthConfig::None,
+            // A new request takes its folder's (else the workspace's) auth,
+            // like one dropped into an authenticated folder would expect.
+            auth: AuthConfig::Inherit {
+                from: Default::default(),
+            },
             order,
             created_at: now.clone(),
             updated_at: now,

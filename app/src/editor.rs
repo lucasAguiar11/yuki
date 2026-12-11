@@ -431,11 +431,12 @@ impl RequestEditor {
 
     pub fn toggle_editor(&mut self, tab: Option<ReqTab>, cx: &mut Context<Self>) {
         match tab {
-            Some(t) if !self.editor_open || self.req_tab != t => {
+            // A tab click only opens: folding is `▾ request` / ⌘E.
+            Some(t) => {
                 self.req_tab = t;
                 self.editor_open = true;
             }
-            _ => self.editor_open = !self.editor_open,
+            None => self.editor_open = !self.editor_open,
         }
         // Both folded would leave an empty page: the response takes it back.
         self.response_open |= !self.editor_open;
@@ -601,6 +602,10 @@ impl RequestEditor {
             let (history, latest) = task.await;
             this.update_in(cx, |this, window, cx| {
                 this.history = history;
+                // Never sent: nothing to read yet, so the request is what to show.
+                if show_latest && this.history.is_empty() {
+                    this.editor_open = true;
+                }
                 if let Some((resp, sent)) = latest {
                     this.sent = sent;
                     this.show_response(Ok(resp), window, cx);

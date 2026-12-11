@@ -6,12 +6,12 @@
 
 use base64::Engine;
 use chrono::{DateTime, Utc};
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use rsa::pkcs1::DecodeRsaPrivateKey;
 use rsa::pkcs1v15::SigningKey;
 use rsa::pkcs8::DecodePrivateKey;
 use rsa::signature::{SignatureEncoding, Signer};
-use rsa::RsaPrivateKey;
+use rsa::PrivateKey;
 use sha1::Sha1;
 use sha2::{Sha256, Sha512};
 
@@ -225,9 +225,9 @@ fn hmac_sha512(key: &[u8], data: &[u8]) -> Vec<u8> {
 }
 
 /// Parse a PEM RSA private key (PKCS#8 or PKCS#1).
-fn parse_rsa_key(pem: &str) -> Result<RsaPrivateKey, String> {
-    RsaPrivateKey::from_pkcs8_pem(pem)
-        .or_else(|_| RsaPrivateKey::from_pkcs1_pem(pem))
+fn parse_rsa_key(pem: &str) -> Result<PrivateKey, String> {
+    PrivateKey::from_pkcs8_pem(pem)
+        .or_else(|_| PrivateKey::from_pkcs1_pem(pem))
         .map_err(|e| format!("invalid RSA private key: {e}"))
 }
 
@@ -349,7 +349,7 @@ mod tests {
         use rsa::pkcs8::EncodePrivateKey;
         use rsa::signature::Verifier;
 
-        let key = RsaPrivateKey::new(&mut rand_core::OsRng, 1024).unwrap();
+        let key = <PrivateKey as rsa::Generate>::generate();
         let pem = key
             .to_pkcs8_pem(rsa::pkcs8::LineEnding::LF)
             .unwrap()

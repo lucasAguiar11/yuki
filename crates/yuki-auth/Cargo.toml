@@ -7,13 +7,11 @@ edition = "2021"
 
 [dependencies]
 chrono = { workspace = true }
-hmac = "0.12"
-sha2 = "0.10"
-sha1 = "0.10"
-md-5 = "0.10"
+hmac = "0.13"
+sha2 = "0.11"
+sha1 = { version = "0.11", features = ["oid"] }
+md-5 = "0.11"
 base64 = "0.22"
 rand = { workspace = true }
-rsa = { version = "0.9", features = ["sha1", "sha2"] }
-
-[dev-dependencies]
-rand_core = { version = "0.6", features = ["getrandom"] }
+# 0.10: constant-time private-key ops (0.9 leaks timing, RUSTSEC-2023-0071).
+rsa = { version = "0.10", features = ["pkcs1v15"] }

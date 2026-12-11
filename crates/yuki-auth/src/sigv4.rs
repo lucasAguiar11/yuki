@@ -7,7 +7,7 @@
 //! AWS, so this stays correct regardless of what else is on the wire.
 
 use chrono::{DateTime, Utc};
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::{Digest, Sha256};
 
 use crate::encode::{hex_lower, percent_decode, uri_encode};

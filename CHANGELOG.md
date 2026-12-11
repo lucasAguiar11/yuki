@@ -1,3 +1,9 @@
+### v0.32.0
+
+##### Features
+
+- Suggest a conventional commit message
+
 ### v0.31.2
 
 ##### Bug Fixes

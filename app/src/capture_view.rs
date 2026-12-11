@@ -15,7 +15,7 @@ use gpui_kit::*;
 use yuki_mcp::resolve::{is_identifier, select_json};
 
 use crate::{
-    capture::{formula, json_path_at, readers, suggest_name},
+    capture::{formula, free_name, json_path_at, readers, suggest_name},
     editor::RequestEditor,
     ui,
 };
@@ -25,6 +25,8 @@ pub struct Capture {
     path: String,
     name: Entity<InputState>,
     error: Option<String>,
+    /// The existing variable a first ↵ warned about; ↵ again replaces it.
+    replacing: Option<String>,
     _sub: Subscription,
 }
 
@@ -74,7 +76,11 @@ impl RequestEditor {
         let Some(path) = self.caret.as_ref().map(|c| c.path.clone()) else {
             return;
         };
-        let name = cx.new(|cx| InputState::new(window, cx).default_value(suggest_name(&path)));
+        // Another variable's name is taken; the one already reading this field isn't.
+        let value = formula(&self.saved.id, &path);
+        let taken = |n: &str| self.vars.get(n).is_some_and(|v| v.raw != value);
+        let suggested = free_name(&suggest_name(&path), taken);
+        let name = cx.new(|cx| InputState::new(window, cx).default_value(suggested));
         let handle = name.read(cx).focus_handle(cx);
         window.defer(cx, move |window, cx| handle.focus(window, cx));
         let _sub = cx.subscribe_in(&name, window, |this, _, ev: &InputEvent, _, cx| {
@@ -86,6 +92,7 @@ impl RequestEditor {
             path,
             name,
             error: None,
+            replacing: None,
             _sub,
         });
         cx.notify();
@@ -109,6 +116,23 @@ impl RequestEditor {
             return;
         }
         let value = formula(&self.saved.id, &c.path);
+        // ponytail: a folder variable of that name still wins over the env one.
+        if let Some(old) = self.vars.get(&name).filter(|v| v.raw != value) {
+            if c.replacing.as_deref() != Some(name.as_str()) {
+                let source = old.source.label();
+                c.error = Some(
+                    t!(
+                        "replaces %{name} (%{source}) · ↵ again",
+                        name = name,
+                        source = source
+                    )
+                    .into_owned(),
+                );
+                c.replacing = Some(name);
+                cx.notify();
+                return;
+            }
+        }
         self.capture = None;
         self.write_var(name, Some(value), cx);
     }

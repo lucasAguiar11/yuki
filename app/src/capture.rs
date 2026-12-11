@@ -166,6 +166,17 @@ pub fn suggest_name(path: &str) -> String {
     }
 }
 
+/// `base`, else `base_2`, `base_3`…: the first name `taken` doesn't claim.
+pub fn free_name(base: &str, taken: impl Fn(&str) -> bool) -> String {
+    if !taken(base) {
+        return base.to_string();
+    }
+    (2..)
+        .map(|n| format!("{base}_{n}"))
+        .find(|n| !taken(n))
+        .unwrap_or_default()
+}
+
 fn quote(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
 }
@@ -205,7 +216,7 @@ pub fn readers(vars: &Vars, req_id: &str) -> Vec<Reader> {
 
 #[cfg(test)]
 mod tests {
-    use super::{json_path_at, leaves, suggest_name};
+    use super::{free_name, json_path_at, leaves, suggest_name};
 
     #[test]
     fn path_at_caret() {
@@ -248,6 +259,13 @@ mod tests {
         assert_eq!(suggest_name("$.items[0]"), "ITEMS");
         assert_eq!(suggest_name("$['a b']"), "A_B");
         assert_eq!(suggest_name("$"), "VALUE");
+    }
+
+    #[test]
+    fn free_names_skip_taken_ones() {
+        let taken = ["TOKEN", "TOKEN_2"];
+        assert_eq!(free_name("TOKEN", |n| taken.contains(&n)), "TOKEN_3");
+        assert_eq!(free_name("ID", |n| taken.contains(&n)), "ID");
     }
 
     #[test]

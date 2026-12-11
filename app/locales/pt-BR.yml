@@ -395,6 +395,7 @@
 "in pi, /mcp lists yuki.": "no pi, /mcp lista o yuki."
 "e.g.": "ex.:"
 "letters, digits and _ only": "só letras, números e _"
+"replaces %{name} (%{source}) · ↵ again": "substitui %{name} (%{source}) · ↵ de novo"
 "→ variable": "→ variável"
 "copy selector": "copiar seletor"
 "select all": "selecionar tudo"

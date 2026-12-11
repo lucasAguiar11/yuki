@@ -60,29 +60,19 @@ pub fn render(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
                 .text_color(ui::method_color(m, cx))
                 .child(ui::method_short(m).to_string())
                 .into_any_element(),
-            None => {
-                let key = row.id.to_string();
-                div()
-                    .id(("chevron", ix))
-                    .w(px(16.))
-                    .flex_none()
-                    .text_color(theme.muted_foreground)
-                    .hover(|s| s.text_color(theme.foreground))
-                    .child(if row.open {
-                        IconName::ChevronDown
-                    } else {
-                        IconName::ChevronRight
-                    })
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        cx.stop_propagation();
-                        if !this.collapsed.remove(&key) {
-                            this.collapsed.insert(key.clone());
-                        }
-                        this.refresh_rows();
-                        cx.notify();
-                    }))
-                    .into_any_element()
-            }
+            // The row's click folds the folder; the chevron only shows the state.
+            None => div()
+                .id(("chevron", ix))
+                .w(px(16.))
+                .flex_none()
+                .text_color(theme.muted_foreground)
+                .hover(|s| s.text_color(theme.foreground))
+                .child(if row.open {
+                    IconName::ChevronDown
+                } else {
+                    IconName::ChevronRight
+                })
+                .into_any_element(),
         };
         let id = row.id.clone();
         let is_folder = row.method.is_none();
@@ -118,8 +108,25 @@ pub fn render(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
         };
         let menu_this = this.clone();
         let menu_id = id.clone();
+        // Folder settings (auth · variables · headers · notes), shown on hover.
+        let gear = is_folder.then(|| {
+            let id = id.clone();
+            div()
+                .id(("folder-settings", ix))
+                .flex_none()
+                .text_color(theme.muted_foreground)
+                .opacity(if selected { 1. } else { 0. })
+                .group_hover("tree-row", |s| s.opacity(1.))
+                .hover(|s| s.text_color(theme.foreground))
+                .child(IconName::Settings)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.open_scope(Some(id.to_string()), None, window, cx);
+                }))
+        });
         h_flex()
             .id(ix)
+            .group("tree-row")
             .h(px(ROW_H))
             // Fixed height even when the tree overflows (flex would squeeze rows).
             .flex_none()
@@ -145,6 +152,7 @@ pub fn render(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
             .child(lead)
             .child(label)
             .children(mark)
+            .children(gear)
             // The rename input takes the clicks while it is open.
             .when(renaming.is_none(), |s| {
                 let dragged = Dragged {
@@ -167,22 +175,18 @@ pub fn render(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
                 .on_drop(cx.listener(move |this, d: &Dragged, window, cx| {
                     this.move_item(d.id.clone(), dest.clone(), window, cx)
                 }))
-                .on_click(cx.listener(
-                    move |this, ev: &ClickEvent, window, cx| {
-                        if is_folder {
-                            // Opening shows what's inside too; only the chevron collapses.
-                            if this.collapsed.remove(id.as_ref()) {
-                                this.refresh_rows();
-                            }
-                            this.open_scope(Some(id.to_string()), None, window, cx);
-                        } else {
-                            this.preview_request(&id, window, cx);
-                            if ev.click_count() > 1 {
-                                this.pin_tab(this.active, cx);
-                            }
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if is_folder {
+                        // A folder click folds it; its settings are the gear and the menu.
+                        if !this.collapsed.remove(id.as_ref()) {
+                            this.collapsed.insert(id.to_string());
                         }
-                    },
-                ))
+                        this.refresh_rows();
+                        cx.notify();
+                    } else {
+                        this.open_request(&id, window, cx);
+                    }
+                }))
             })
             .context_menu(move |m, _, _| menu(m, &menu_this, Some(&menu_id), is_folder))
     });
@@ -393,9 +397,12 @@ fn menu(
     }
     let Some(id) = id.cloned() else { return m };
     if folder {
-        let (f, x) = (id.clone(), id.clone());
+        let (g, f, x) = (id.clone(), id.clone(), id.clone());
         m = m
             .separator()
+            .item(item(this, "folder auth & headers…", move |y, w, cx| {
+                y.open_scope(Some(g.to_string()), None, w, cx)
+            }))
             .item(item(this, "focus on this folder", move |y, _, cx| {
                 y.set_focus_folder(Some(f.to_string()), cx)
             }))

@@ -356,6 +356,7 @@
 "write the commit message": "escreva a mensagem do commit"
 "workspace": "workspace"
 "workspace auth & headers…": "auth e headers do workspace…"
+"folder auth & headers…": "auth e headers da pasta…"
 "workspace “%{name}” is already open from %{path}": "o workspace “%{name}” já está aberto a partir de %{path}"
 "workspaces": "workspaces"
 "workspaces folder": "pasta dos workspaces"

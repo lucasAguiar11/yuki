@@ -258,8 +258,9 @@ fn build_tls_connector() -> Result<tokio_rustls::TlsConnector, String> {
     for cert in rustls_native_certs::load_native_certs().certs {
         let _ = roots.add(cert);
     }
+    // Same provider as reqwest's rustls (aws-lc-rs): post-quantum key exchange.
     let mut config = rustls::ClientConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
+        rustls::crypto::aws_lc_rs::default_provider(),
     ))
     .with_safe_default_protocol_versions()
     .map_err(|e| format!("NTLM TLS config failed: {e}"))?

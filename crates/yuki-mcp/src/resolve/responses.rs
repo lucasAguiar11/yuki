@@ -1,7 +1,7 @@
 //! `{{ $response.body(requestId="…", selector="$.path") }}`: a field of another
-//! request's latest stored response — a pointer: `send_http` re-sends every
-//! source the request reaches (`sources`) before resolving it, so the value is
-//! fresh. `resolve_str` has no stores, so callers prefill: each call found in
+//! request's latest stored response. `send_http` sends first only a source
+//! (`sources`) that has no stored response yet; re-sending one is the user's
+//! call (a source can have side effects). `resolve_str` has no stores, so callers prefill: each call found in
 //! their texts is evaluated once and stored in the vars map under its
 //! expression, where `resolve_str` looks it up. A call with no stored response
 //! or no match stays out — its token is sent verbatim.
@@ -70,9 +70,9 @@ fn sources_from(vars: &HashMap<String, String>, mut texts: Vec<String>) -> Vec<S
 }
 
 /// The arguments of a response call: `$response.body(…)`, or Voleeo's
-/// sigil-less `response.body(…)` that imported workspaces carry. Either way it
-/// is a pointer (sent first); Voleeo's `strategy`/`ttl` args are ignored —
-/// `force` behaviour, which is what keeps the value fresh.
+/// sigil-less `response.body(…)` that imported workspaces carry. Voleeo's
+/// `strategy`/`ttl` args are ignored: a source is sent only when it has no
+/// stored response.
 pub fn args(expr: &str) -> Option<Vec<(&str, String)>> {
     let (name, args) = funcs::call(expr.strip_prefix('$').unwrap_or(expr))?;
     (name == "response.body").then_some(args)

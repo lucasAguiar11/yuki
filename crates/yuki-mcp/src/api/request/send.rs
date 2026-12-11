@@ -295,8 +295,10 @@ impl ApiBackend {
         })
     }
 
-    /// Send every request whose response `req_id` reads first (skipping those
-    /// already up `chain`), so `$response.body` sees the current value.
+    /// Send first every request whose response `req_id` reads and that has
+    /// none stored yet (skipping those already up `chain`). One with a stored
+    /// response is read as is: re-sending it each time would repeat its side
+    /// effects (a login POST, an order, an SMS) on every use of the value.
     pub(super) async fn send_sources(
         &self,
         ws_id: &str,
@@ -310,7 +312,8 @@ impl ApiBackend {
             .response_sources(ws_id, req_id, env_id, variation)
             .await
         {
-            if chain.contains(&src) {
+            let stored = matches!(self.responses.latest(ws_id, &src), Ok(Some(_)));
+            if stored || chain.contains(&src) {
                 continue;
             }
             let name = self

@@ -108,6 +108,7 @@ pub(crate) async fn attach_body(
             let ct = raw_content_type(&body.kind).unwrap_or("application/octet-stream");
             if !user_set_ct {
                 builder = builder.header("content-type", ct);
+                push_event(events, started, "send", format!("Content-Type: {ct}"));
             }
             push_event(
                 events,
@@ -125,6 +126,7 @@ pub(crate) async fn attach_body(
             let payload = body.graphql_payload();
             if !user_set_ct {
                 builder = builder.header("content-type", "application/json");
+                push_event(events, started, "send", "Content-Type: application/json");
             }
             push_event(
                 events,
@@ -218,6 +220,7 @@ pub(crate) async fn attach_body(
                 .unwrap_or_else(|| "application/octet-stream".into());
             if !user_set_ct {
                 builder = builder.header("content-type", ct.clone());
+                push_event(events, started, "send", format!("Content-Type: {ct}"));
             }
             push_event(
                 events,

@@ -1,3 +1,11 @@
+### v0.34.0
+
+##### Features
+
+- Notify when a webhook arrives in the background
+- Add a menu bar item for forwards, inbox and requests
+- Presume the JSON pager, configurable per folder/request
+
 ### v0.33.0
 
 ##### Features

@@ -104,8 +104,9 @@ impl RequestEditor {
                 }
                 Err(e) => {
                     this.saving = false;
-                    this.response =
-                        Some(Err(t!("failed to save: %{error}", error = e).into_owned()));
+                    this.response = Some(Err(t!("failed to save: %{error}", error = e)
+                        .into_owned()
+                        .into()));
                     cx.notify();
                 }
             });

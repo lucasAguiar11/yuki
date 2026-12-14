@@ -12,7 +12,7 @@ pub use auth::{
 };
 pub use bundle::{VoleeoBundle, VoleeoWorkspace, VOLEEO_BUNDLE_VERSION};
 pub use cookies::{CookieJar, SameSite, StoredCookie};
-pub use error::{GrpcFailure, HttpFailure, YukiError};
+pub use error::{GrpcFailure, HttpFailure, SendFailure, YukiError};
 pub use git::*;
 pub use net::is_link_local_or_metadata;
 pub use types::*;

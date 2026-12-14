@@ -95,13 +95,14 @@ pub fn send(pin: Pin, cx: &mut App) {
             .await
     });
     cx.spawn(async move |cx| {
-        let sent = match task.await.map_err(|e| e.to_string()).and_then(|r| r) {
-            Ok(r) => Sent::Done {
-                status: r.status,
-                ms: r.timing.total_ms.round() as u64,
-            },
-            Err(e) => Sent::Failed(e),
-        };
+        let sent =
+            match (task.await.map_err(|e| e.to_string())).and_then(|r| r.map_err(|f| f.message)) {
+                Ok(r) => Sent::Done {
+                    status: r.status,
+                    ms: r.timing.total_ms.round() as u64,
+                },
+                Err(e) => Sent::Failed(e),
+            };
         cx.update(|cx| set(&id, sent, cx));
     })
     .detach();

@@ -12,7 +12,7 @@ use gpui_kit::component::{
     IndexPath,
 };
 use gpui_kit::*;
-use yuki_core::{BodyKind, HttpRequest, HttpResponse};
+use yuki_core::{BodyKind, HttpRequest, HttpResponse, SendFailure};
 use yuki_storage::StoredHttpResponseSummary;
 
 use crate::{
@@ -106,7 +106,7 @@ pub struct RequestEditor {
     pub sending: bool,
     /// When the in-flight send started (drives the live elapsed counter).
     pub sent_at: Option<Instant>,
-    pub response: Option<Result<HttpResponse, String>>,
+    pub response: Option<Result<HttpResponse, SendFailure>>,
     /// The shown response's request as sent: literal URL/headers/body.
     pub sent: Option<HttpRequest>,
     /// Focused when the timeline is clicked, so ⌘C copies its selection.
@@ -476,8 +476,9 @@ impl RequestEditor {
                 match result {
                     Ok(()) => this.mark_saved(req, notes, cx),
                     Err(e) => {
-                        this.response =
-                            Some(Err(t!("failed to save: %{error}", error = e).into_owned()))
+                        this.response = Some(Err(t!("failed to save: %{error}", error = e)
+                            .into_owned()
+                            .into()))
                     }
                 }
             })
@@ -538,7 +539,7 @@ impl RequestEditor {
     pub(crate) fn land(
         &mut self,
         req: HttpRequest,
-        result: Result<HttpResponse, String>,
+        result: Result<HttpResponse, SendFailure>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -551,7 +552,8 @@ impl RequestEditor {
             crate::windows::reload(ws, cx);
         }
         let resp_id = result.as_ref().map(|r| r.response_id.clone()).ok();
-        self.sent = None;
+        // A failure carries what would have gone out: its log shows it.
+        self.sent = result.as_ref().err().and_then(|f| f.request.clone());
         self.show_response(result, window, cx);
         if let Some(id) = resp_id.filter(|id| !id.is_empty()) {
             self.load_sent(id, window, cx);
@@ -671,7 +673,7 @@ impl RequestEditor {
                     }
                     Err(e) => {
                         this.sent = None;
-                        this.show_response(Err(e), window, cx)
+                        this.show_response(Err(e.into()), window, cx)
                     }
                 }
             })
@@ -681,7 +683,7 @@ impl RequestEditor {
 
     fn show_response(
         &mut self,
-        result: Result<HttpResponse, String>,
+        result: Result<HttpResponse, SendFailure>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {

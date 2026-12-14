@@ -85,6 +85,7 @@ mod response;
 mod scope_view;
 mod scopes;
 mod secrets;
+mod send_fail;
 mod sent;
 mod session;
 mod settings;

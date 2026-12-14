@@ -16,6 +16,30 @@ impl std::fmt::Display for HttpFailure {
     }
 }
 
+/// A send that got no answer: why, the engine's log up to where it stopped and
+/// the request as it would have gone out (once it got that far).
+#[derive(Debug, Clone, Default)]
+pub struct SendFailure {
+    pub message: String,
+    pub events: Vec<TimelineEvent>,
+    pub request: Option<crate::HttpRequest>,
+}
+
+impl From<String> for SendFailure {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            ..Default::default()
+        }
+    }
+}
+
+impl std::fmt::Display for SendFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.message)
+    }
+}
+
 /// A gRPC call that reached the server but returned a non-OK status. Carries the
 /// partial timeline so the frontend can show what happened before the failure
 /// (mirrors `HttpFailure`).

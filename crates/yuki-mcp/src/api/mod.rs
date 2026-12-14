@@ -2003,7 +2003,11 @@ mod tests {
             let resp = b
                 .send_http(ws.id.clone(), req.id, None, None, None, false)
                 .await;
-            assert_eq!(resp.map(|r| r.status), Ok(200), "{name}");
+            assert_eq!(
+                resp.map(|r| r.status).map_err(|f| f.message),
+                Ok(200),
+                "{name}"
+            );
         }
     }
 

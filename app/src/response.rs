@@ -81,22 +81,9 @@ pub fn render(editor: &RequestEditor, cx: &mut Context<RequestEditor>) -> AnyEle
             .child(strip(editor, cx))
             .into_any_element();
     }
-    let theme = cx.theme();
     let content = match &editor.response {
         None => empty(editor, cx),
-        Some(Err(e)) => v_flex()
-            .p_4()
-            .gap_2()
-            .text_sm()
-            .child(div().text_color(theme.red).child(t!("✕ send failed")))
-            .child(div().text_color(theme.foreground).child(e.clone()))
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(t!("check the URL and the selected environment")),
-            )
-            .into_any_element(),
+        Some(Err(f)) => crate::send_fail::render(editor, f, cx),
         Some(Ok(resp)) => match shown_tab(editor, resp) {
             RespTab::Body if !resp.body_is_text && resp.sse_frames.is_empty() => {
                 crate::binary::render(editor, resp, cx)
@@ -228,6 +215,38 @@ fn rail(editor: &RequestEditor, cx: &mut Context<RequestEditor>) -> impl IntoEle
         .on_click(cx.listener(|this, _, _, cx| this.toggle_response(cx)))
 }
 
+/// `copy all` · `show tokens`, beside the log tab.
+fn log_tools(text: String, reveal: bool, cx: &mut Context<RequestEditor>) -> [AnyElement; 2] {
+    let fg = cx.theme().foreground;
+    [
+        div()
+            .id("log-copy")
+            .px_1p5()
+            .cursor_pointer()
+            .hover(move |s| s.text_color(fg))
+            .child(t!("copy all"))
+            .on_click(move |_, _, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(text.clone()))
+            })
+            .into_any_element(),
+        div()
+            .id("log-reveal")
+            .px_1p5()
+            .cursor_pointer()
+            .hover(move |s| s.text_color(fg))
+            .child(if reveal {
+                t!("hide tokens")
+            } else {
+                t!("show tokens")
+            })
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.reveal_tokens = !this.reveal_tokens;
+                cx.notify();
+            }))
+            .into_any_element(),
+    ]
+}
+
 /// `200 OK · 128 ms · 1.0 KB · 14:03:12   body  headers 20  log   ●●●●`
 fn strip(editor: &RequestEditor, cx: &mut Context<RequestEditor>) -> impl IntoElement {
     let toggle = cx.listener(|this, _, _, cx| this.toggle_response(cx));
@@ -347,37 +366,31 @@ fn strip(editor: &RequestEditor, cx: &mut Context<RequestEditor>) -> impl IntoEl
                 } else {
                     crate::load_log::copy_text(&resp.load_log, sent, reveal)
                 };
-                let fg = cx.theme().foreground;
-                r.child(
-                    div()
-                        .id("log-copy")
-                        .px_1p5()
-                        .cursor_pointer()
-                        .hover(move |s| s.text_color(fg))
-                        .child(t!("copy all"))
-                        .on_click(move |_, _, cx| {
-                            cx.write_to_clipboard(ClipboardItem::new_string(text.clone()))
-                        }),
-                )
-                .child(
-                    div()
-                        .id("log-reveal")
-                        .px_1p5()
-                        .cursor_pointer()
-                        .hover(move |s| s.text_color(fg))
-                        .child(if editor.reveal_tokens {
-                            t!("hide tokens")
-                        } else {
-                            t!("show tokens")
-                        })
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.reveal_tokens = !this.reveal_tokens;
-                            cx.notify();
-                        })),
-                )
+                r.children(log_tools(text, editor.reveal_tokens, cx))
             });
     } else if editor.sending {
         row = row.child(t!("sending… %{elapsed}", elapsed = editor.elapsed()).into_owned());
+    } else if let Some(Err(f)) = &editor.response {
+        let text = sent::copy_text(&f.events, editor.sent.as_ref(), editor.reveal_tokens);
+        let theme = cx.theme();
+        row = row
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(theme.red)
+                    .child(t!("✕ not sent")),
+            )
+            .child(div().w(px(16.)))
+            // A failure's only tab: the panel below is its log.
+            .child(
+                div()
+                    .px_1p5()
+                    .rounded(theme.radius)
+                    .bg(theme.secondary)
+                    .text_color(theme.foreground)
+                    .child("log"),
+            )
+            .children(log_tools(text, editor.reveal_tokens, cx));
     }
     // Any finished response (SSE has its frames, not a body): its file, as sent.
     let download =

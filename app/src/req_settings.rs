@@ -15,7 +15,7 @@ use gpui_kit::component::{
     v_flex, ActiveTheme as _, Sizable as _,
 };
 use gpui_kit::{prelude::FluentBuilder as _, *};
-use yuki_core::{HttpResponse, Paging, RequestSettings};
+use yuki_core::{HttpResponse, Paging, RequestSettings, SendFailure};
 use yuki_mcp::api::{LoadReport, LOAD_MAX_PARALLEL, LOAD_MAX_TOTAL};
 
 use crate::{editor::RequestEditor, paging_form::PagingForm, settings_view::field, ui};
@@ -232,9 +232,9 @@ impl RequestEditor {
             };
             _ = this.update_in(cx, |this, window, cx| {
                 this.settings.run = None;
-                let sample: Option<Result<HttpResponse, String>> = match &result {
+                let sample: Option<Result<HttpResponse, SendFailure>> = match &result {
                     Ok(r) => r.sample.clone().map(Ok),
-                    Err(e) => Some(Err(e.clone())),
+                    Err(e) => Some(Err(e.clone().into())),
                 };
                 this.settings.report = Some(result);
                 match sample {

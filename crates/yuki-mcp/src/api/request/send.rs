@@ -7,7 +7,7 @@ use std::path::Path;
 use std::pin::Pin;
 use yuki_core::{
     AuthConfig, BodyField, BodyKind, Environment, EnvironmentKind, HttpRequest, HttpResponse,
-    RequestBody, RequestParameter, StoredCookie, YukiError,
+    RequestBody, RequestParameter, SendFailure, StoredCookie, YukiError,
 };
 use yuki_storage::{CookieJarStore, RequestStore, ResponseStore, SelectionStore, WorkspaceStore};
 
@@ -242,7 +242,7 @@ impl ApiBackend {
                 "Request timed out after 30 seconds. \
                  Check the URL and that the server is reachable.",
             ),
-            Ok(Err(msg)) => ToolResult::error(msg),
+            Ok(Err(f)) => ToolResult::error(f.message),
             Ok(Ok(resp)) => ToolResult::json(&resp),
         }
     }
@@ -267,7 +267,7 @@ impl ApiBackend {
         url_override: Option<String>,
         variation: Option<String>,
         agent: bool,
-    ) -> Result<HttpResponse, String> {
+    ) -> Result<HttpResponse, SendFailure> {
         let pick = Pick {
             url_override,
             variation,
@@ -284,7 +284,7 @@ impl ApiBackend {
         pick: Pick,
         agent: bool,
         chain: Vec<String>,
-    ) -> Pin<Box<dyn Future<Output = Result<HttpResponse, String>> + Send + '_>> {
+    ) -> Pin<Box<dyn Future<Output = Result<HttpResponse, SendFailure>> + Send + '_>> {
         Box::pin(async move {
             let mut chain = chain;
             chain.push(req_id.clone());
@@ -527,7 +527,7 @@ impl ApiBackend {
         env_id: Option<String>,
         pick: Pick,
         agent: bool,
-    ) -> Result<HttpResponse, String> {
+    ) -> Result<HttpResponse, SendFailure> {
         let t0 = std::time::Instant::now();
         let Prepared {
             req,
@@ -563,11 +563,6 @@ impl ApiBackend {
         let pem = client_cert.as_ref().map(|(pem, _)| pem.clone());
         let via = proxy.as_deref().map(proxy_label);
         let result = yuki_http::HttpExecutor::with_transport(skip_certs, pem, proxy, send).await;
-        let mut resp = match result {
-            Ok(r) => r,
-            Err(YukiError::Cancelled) => return Err("Request cancelled".into()),
-            Err(e) => return Err(redact::redact_error(&e.to_string())),
-        };
         // A URL without TLS has nothing to skip or present.
         let https = req
             .url
@@ -580,18 +575,47 @@ impl ApiBackend {
             kind: kind.into(),
             text,
         };
-        if let Some((_, name)) = client_cert.filter(|_| https) {
-            let text = format!("client certificate {name} (sent if the server asks)");
-            resp.events.insert(0, event("cert", text));
+        // What shaped the connection, ahead of the executor's own log.
+        let mut context = Vec::new();
+        if let Some(via) = via {
+            context.push(event("proxy", format!("via proxy {via}")));
         }
         if skip_certs && https {
             let text = "certificate not verified (accept invalid certificates is on)";
-            resp.events.insert(0, event("tls", text.into()));
+            context.push(event("tls", text.into()));
         }
-        if let Some(via) = via {
-            resp.events
-                .insert(0, event("proxy", format!("via proxy {via}")));
+        if let Some((_, name)) = client_cert.filter(|_| https) {
+            // Failed sends never got to present it.
+            let when = if result.is_ok() {
+                " (sent if the server asks)"
+            } else {
+                ""
+            };
+            context.push(event("cert", format!("client certificate {name}{when}")));
         }
+        let mut resp = match result {
+            Ok(r) => r,
+            Err(YukiError::Cancelled) => return Err("Request cancelled".to_string().into()),
+            Err(e) => {
+                let (message, mut events) = match e {
+                    YukiError::HttpFailed(f) => (f.message, f.events),
+                    YukiError::Http(m) => (m, Vec::new()),
+                    e => (e.to_string(), Vec::new()),
+                };
+                let message = redact::redact_error(&message);
+                // Failed before the executor logged it (e.g. building the client).
+                if events.last().is_none_or(|e| e.kind != "error") {
+                    events.push(event("error", message.clone()));
+                }
+                context.extend(events);
+                return Err(SendFailure {
+                    message,
+                    events: context,
+                    request: Some(resolved_request),
+                });
+            }
+        };
+        resp.events.splice(0..0, context);
         eprintln!(
             "[send] response {} in {:.0}ms (total wall {:.0}ms)",
             resp.status,

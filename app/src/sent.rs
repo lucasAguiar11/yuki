@@ -135,8 +135,11 @@ pub fn render(
     cx: &App,
 ) -> AnyElement {
     let theme = cx.theme();
-    let (fg, muted) = (theme.foreground, theme.muted_foreground);
+    let (fg, muted, red) = (theme.foreground, theme.muted_foreground, theme.red);
     let lines = lines(events, sent, reveal);
+    // The step a failed send stopped at.
+    let off = sent.is_some() as usize;
+    let failed = |ix: usize| ix >= off && events.get(ix - off).is_some_and(|e| e.kind == "error");
     let body = sent.and_then(body_text);
 
     // Every line is its own selectable run; document order keeps a drag
@@ -147,7 +150,13 @@ pub fn render(
     let n = lines.len();
     let rows = lines.into_iter().enumerate().map(|(ix, (text, wire))| {
         div()
-            .text_color(if wire { fg } else { muted })
+            .text_color(if failed(ix) {
+                red
+            } else if wire {
+                fg
+            } else {
+                muted
+            })
             .when(ix == 0 && sent.is_some(), |d| d.text_sm().pb_2())
             .child(run(ix, text))
     });

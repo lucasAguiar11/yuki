@@ -6,7 +6,7 @@ use std::{
 
 use yuki_core::{
     ApiFolder, Environment, EnvironmentKind, EnvironmentVariable, HttpRequest, HttpResponse,
-    Workspace, YukiError,
+    SendFailure, Workspace, YukiError,
 };
 use yuki_mcp::{
     api::{ApiBackend, LoadReport, NotifyFn},
@@ -102,7 +102,7 @@ impl Backend {
         &self,
         req: HttpRequest,
         env_id: Option<String>,
-    ) -> Result<HttpResponse, String> {
+    ) -> Result<HttpResponse, SendFailure> {
         // Only `api` goes into the task: a task owning the Backend could drop
         // the runtime from inside itself.
         let api = self.api.clone();
@@ -117,7 +117,7 @@ impl Backend {
                     .await
             })
             .await
-            .map_err(|e| e.to_string())?
+            .map_err(|e| SendFailure::from(e.to_string()))?
     }
 
     /// Save, then a load run (`ApiBackend::load_http`) on the engine runtime;

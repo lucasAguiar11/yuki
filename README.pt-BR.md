@@ -122,7 +122,16 @@ Os payloads passam pelo servidor do provedor do túnel. Bodies ficam até 1 MB e
 | **kubectl** | `kubectl --context C -n N port-forward --address 127.0.0.1 svc/x LOCAL:REMOTA` |
 | **ssh** | `ssh -N -L 127.0.0.1:LOCAL:HOST_REMOTO:REMOTA HOST` (chave ou agent: sem pedir senha) |
 
-**▸** inicia um, **▸ todos** todos os completos. Ele fica no ar (verde) quando a porta local responde. Se nunca subir, a linha mostra o motivo (login expirado, sem VPN, nome errado); depois de ter ficado no ar, ele reconecta sozinho quando cai (um pod reiniciado), tentando de novo após 1 s até a cada 30 s. Uma porta em que outro processo já escuta aparece com o dono dela. Contexts com `prod` no nome são marcados com ⚠. A lista fica só nesta máquina (`portForwards` no `workspace-settings.yaml`, nunca no git); os forwards seguem rodando entre workspaces e janelas, e param quando a Yuki fecha. Fechar a última janela mantém a Yuki rodando na barra de menus (para sair, ⌘Q ou **sair da Yuki**); o ícone dela lista os forwards (clique em um para pará-lo) e o inbox de webhooks de cada janela (clique para copiar a URL), além de **abrir janela** e **sair da Yuki**.
+**▸** inicia um, **▸ todos** todos os completos. Ele fica no ar (verde) quando a porta local responde. Se nunca subir, a linha mostra o motivo (login expirado, sem VPN, nome errado); depois de ter ficado no ar, ele reconecta sozinho quando cai (um pod reiniciado), tentando de novo após 1 s até a cada 30 s. Uma porta em que outro processo já escuta aparece com o dono dela. Contexts com `prod` no nome são marcados com ⚠. A lista fica só nesta máquina (`portForwards` no `workspace-settings.yaml`, nunca no git); os forwards seguem rodando entre workspaces e janelas, e param quando a Yuki fecha. Também dá para ligar e parar pela [barra de menus](#barra-de-menus).
+
+## Barra de menus
+
+O gato da Yuki fica na barra de menus do macOS enquanto o app roda, e fechar a última janela o mantém rodando lá (para sair, ⌘Q ou **sair da Yuki**). O menu dele lista:
+
+- **requests** fixadas com clique direito → **fixar na barra de menus**: um clique envia (pelo mesmo caminho do app, no ambiente do workspace) e mostra o status e o tempo ao lado. As fixadas ficam só nesta máquina (`settings.yaml`).
+- **port forwards** de todos os workspaces: um clique liga um parado ou para um no ar (✓). O gato fica vermelho enquanto um falha e laranja enquanto um reconecta.
+- **inbox** de cada janela aberta: começar ou parar de ouvir, copiar a URL, o último request recebido. Um request que chega com a janela dele fora da frente também aparece como notificação do macOS (só no `Yuki.app`).
+- **abrir janela** e **sair da Yuki**.
 
 ## MCP
 

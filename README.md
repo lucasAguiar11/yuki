@@ -122,7 +122,16 @@ Payloads go through the tunnel provider's server. Bodies are kept up to 1 MB and
 | **kubectl** | `kubectl --context C -n N port-forward --address 127.0.0.1 svc/x LOCAL:REMOTE` |
 | **ssh** | `ssh -N -L 127.0.0.1:LOCAL:REMOTE_HOST:REMOTE HOST` (key or agent: no password prompt) |
 
-**▸** starts one, **▸ all** every complete one. It's up (green) once the local port answers. If it never comes up, the row shows why (an expired login, no VPN, a wrong name); once it has been up, it reconnects by itself when it drops (a pod restart), retrying after 1 s up to every 30 s. A port something else already listens on is reported with its owner instead. Contexts with `prod` in the name are marked ⚠. The list is machine-local (`portForwards` in `workspace-settings.yaml`, never in git); forwards keep running across workspaces and windows, and stop when Yuki quits. Closing the last window keeps Yuki running in the menu bar (quit with ⌘Q or **quit Yuki**); its icon lists the forwards (click one to stop it) and each window's webhook inbox (click to copy its URL), plus **open window** and **quit Yuki**.
+**▸** starts one, **▸ all** every complete one. It's up (green) once the local port answers. If it never comes up, the row shows why (an expired login, no VPN, a wrong name); once it has been up, it reconnects by itself when it drops (a pod restart), retrying after 1 s up to every 30 s. A port something else already listens on is reported with its owner instead. Contexts with `prod` in the name are marked ⚠. The list is machine-local (`portForwards` in `workspace-settings.yaml`, never in git); forwards keep running across workspaces and windows, and stop when Yuki quits. They can also be started and stopped from the [menu bar](#menu-bar).
+
+## Menu bar
+
+Yuki's cat sits in the macOS menu bar while the app runs, and closing the last window keeps it running there (quit with ⌘Q or **quit Yuki**). Its menu lists:
+
+- **requests** pinned with right-click → **pin to menu bar**: a click sends one (through the same pipeline as the app, in its workspace's environment) and shows the status and time beside it. Pins are this machine only (`settings.yaml`).
+- **port forwards** of every workspace: a click starts a stopped one or stops a running one (✓). The cat turns red while one fails and orange while one is reconnecting.
+- **inbox** of each open window: start or stop listening, copy the URL, the last request received. A request that arrives while its window isn't in front also shows as a macOS notification (from `Yuki.app` only).
+- **open window** and **quit Yuki**.
 
 ## MCP
 

@@ -7,21 +7,87 @@ use serde_json::Value;
 
 use crate::editor::RequestEditor;
 
-/// ponytail: only `page=N` paging; offset/cursor APIs get no pager.
-const PAGE: &str = "page";
+/// ponytail: only `page=N` paging (1-based); offset/cursor APIs get no pager.
+pub const PAGE: &str = "page";
 
-/// Top-level page count, under the names APIs commonly use.
-pub fn total_pages(v: &Value) -> Option<u64> {
-    [
-        "totalPages",
-        "total_pages",
-        "pageCount",
-        "page_count",
-        "lastPage",
-        "last_page",
-    ]
-    .iter()
-    .find_map(|k| v.get(k)?.as_u64())
+/// Names APIs give the current page: in a response, or as the query parameter.
+const CURRENT: [&str; 5] = [
+    "page",
+    "currentPage",
+    "current_page",
+    "pageNumber",
+    "page_number",
+];
+const COUNT: [&str; 6] = [
+    "totalPages",
+    "total_pages",
+    "pageCount",
+    "page_count",
+    "lastPage",
+    "last_page",
+];
+const ITEMS: [&str; 6] = [
+    "totalItems",
+    "total_items",
+    "totalCount",
+    "total_count",
+    "totalElements",
+    "total",
+];
+const SIZE: [&str; 6] = [
+    "limit",
+    "pageSize",
+    "page_size",
+    "perPage",
+    "per_page",
+    "size",
+];
+
+/// What a JSON body says about its pages.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Pages {
+    pub total: Option<u64>,
+    pub current: Option<u64>,
+}
+
+fn num(o: &Value, keys: &[&str]) -> Option<u64> {
+    keys.iter().find_map(|k| o.get(k)?.as_u64())
+}
+
+/// The count at `total_path` (dotted, `pagination.totalPages`) when set, else
+/// presumed: the body or one object down with a page count, total items and a
+/// page size, or a current page.
+pub fn pages(v: &Value, total_path: Option<&str>) -> Pages {
+    let ratio = |o: &Value| match (num(o, &ITEMS), num(o, &SIZE)) {
+        (Some(items), Some(size)) if size > 0 => Some(items.div_ceil(size)),
+        _ => None,
+    };
+    let count = |o: &Value| num(o, &COUNT).or_else(|| ratio(o));
+    let holder = v.as_object().and_then(|o| {
+        std::iter::once(v)
+            .chain(o.values())
+            .find(|o| count(o).is_some() || num(o, &CURRENT).is_some())
+    });
+    let total = match total_path {
+        Some(path) => {
+            let path = path.trim_start_matches("$.").replace('.', "/");
+            v.pointer(&format!("/{path}")).and_then(Value::as_u64)
+        }
+        None => holder.and_then(count),
+    };
+    Pages {
+        total,
+        current: holder.and_then(|o| num(o, &CURRENT)),
+    }
+}
+
+/// The query parameter to page with: the configured one, else a page-like
+/// one the request already sends, else `page`.
+pub fn page_param(configured: Option<&str>, url: &str) -> String {
+    configured
+        .or_else(|| CURRENT.into_iter().find(|n| query_u64(url, n).is_some()))
+        .unwrap_or(PAGE)
+        .to_string()
 }
 
 /// The `name` query parameter of `url` as a number.
@@ -82,10 +148,13 @@ pub fn render(editor: &RequestEditor, cx: &mut Context<RequestEditor>) -> AnyEle
         .into_any_element()
 }
 
-/// `‹ page 2 / 7129 ›`, when the request went out with a `page` query.
+/// `‹ page 2 / 7129 ›`, when the request or the body says it pages (no page
+/// query sent: the body's current page, else 1).
 fn pager(editor: &RequestEditor, cx: &mut Context<RequestEditor>) -> Option<AnyElement> {
-    let page = query_u64(&editor.sent.as_ref()?.url, PAGE)?;
-    let total = editor.total_pages;
+    let url = &editor.sent.as_ref()?.url;
+    let param = page_param(editor.paging(cx).param.as_deref(), url);
+    let Pages { total, current } = editor.pages;
+    let page = query_u64(url, &param).or(current).or(total.map(|_| 1))?;
     let idle = !editor.sending;
     let (fg, hover_bg, radius) = {
         let t = cx.theme();
@@ -97,6 +166,7 @@ fn pager(editor: &RequestEditor, cx: &mut Context<RequestEditor>) -> Option<AnyE
                 to: Option<u64>,
                 cx: &mut Context<RequestEditor>| {
         let to = to.filter(|_| idle);
+        let param = param.clone();
         div()
             .id(id)
             .px_2()
@@ -106,7 +176,7 @@ fn pager(editor: &RequestEditor, cx: &mut Context<RequestEditor>) -> Option<AnyE
                 d.cursor_pointer()
                     .hover(move |s| s.bg(hover_bg))
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.query.set_pair(PAGE, &to.to_string(), window, cx);
+                        this.query.set_pair(&param, &to.to_string(), window, cx);
                         this.refresh_dirty(cx);
                         let env = this.env_id.clone();
                         this.send(env, window, cx)
@@ -151,7 +221,7 @@ pub fn matches(text: &str, query: &str) -> Vec<std::ops::Range<usize>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{matches, query_u64, total_pages};
+    use super::{matches, page_param, pages, query_u64, Pages};
     use serde_json::json;
 
     #[test]
@@ -163,13 +233,50 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_page_count() {
+    fn presumes_the_pages_from_the_body() {
+        let total = |v: serde_json::Value, path: Option<&str>| pages(&v, path).total;
         assert_eq!(
-            total_pages(&json!({"items": [], "totalPages": 7129})),
+            total(json!({"items": [], "totalPages": 7129}), None),
             Some(7129)
         );
-        assert_eq!(total_pages(&json!({"last_page": 3})), Some(3));
-        assert_eq!(total_pages(&json!({"meta": {"totalPages": 3}})), None);
+        assert_eq!(total(json!({"last_page": 3}), None), Some(3));
+        // One object down (`pagination`, `meta`), never inside the rows or deeper.
+        let body =
+            json!({"items": [{"pageCount": 9}], "pagination": {"page": 2, "totalPages": 2190}});
+        assert_eq!(
+            pages(&body, None),
+            Pages {
+                total: Some(2190),
+                current: Some(2)
+            }
+        );
+        assert_eq!(total(json!({"a": {"b": {"totalPages": 3}}}), None), None);
+        // Items over page size, rounded up; a zero size is no count.
+        assert_eq!(
+            total(json!({"meta": {"total": 21894, "per_page": 10}}), None),
+            Some(2190)
+        );
+        assert_eq!(total(json!({"total": 5, "limit": 0}), None), None);
+        // A current page alone still says it pages.
+        assert_eq!(
+            pages(&json!({"page": 1, "data": []}), None).current,
+            Some(1)
+        );
+        // A configured path wins and is the only place the count is read.
+        let body = json!({"totalPages": 1, "x": {"pages": 4}});
+        assert_eq!(total(body.clone(), Some("x.pages")), Some(4));
+        assert_eq!(total(body.clone(), Some("$.x.pages")), Some(4));
+        assert_eq!(total(body, Some("x.nope")), None);
+    }
+
+    #[test]
+    fn presumes_the_page_param_from_the_url() {
+        assert_eq!(page_param(Some("p"), "http://h/x?page=2"), "p");
+        assert_eq!(
+            page_param(None, "http://h/x?size=5&pageNumber=2"),
+            "pageNumber"
+        );
+        assert_eq!(page_param(None, "http://h/x?pageSize=5"), "page");
     }
 
     #[test]

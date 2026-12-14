@@ -265,6 +265,23 @@ impl Backend {
 
     /// Every variable visible to a request in `folder_id` under `env_id`, resolved,
     /// with the layer that wins: nearest folder > personal env > global > system.
+    /// The pager fields a request in `folder_id` inherits: nearest folder first,
+    /// field by field.
+    pub fn folder_paging(&self, ws_id: &str, folder_id: Option<&str>) -> yuki_core::Paging {
+        let folders = self.api.requests.list_folders(ws_id).unwrap_or_default();
+        let mut paging = yuki_core::Paging::default();
+        let mut next = folder_id;
+        // Bounded so a corrupt parent cycle can't loop.
+        for _ in 0..folders.len() {
+            let Some(f) = next.and_then(|id| folders.iter().find(|f| f.id == id)) else {
+                break;
+            };
+            paging = paging.or(&f.paging);
+            next = f.folder_id.as_deref();
+        }
+        paging
+    }
+
     pub fn variables(&self, ws_id: &str, folder_id: Option<&str>, env_id: Option<&str>) -> Vars {
         let api = &self.api;
         let envs = api.environments.list(ws_id).unwrap_or_default();

@@ -125,9 +125,11 @@ pub struct RequestEditor {
     /// Some string field holds JSON; `expand_nested` shows it opened.
     pub(crate) nested_json: bool,
     pub(crate) expand_nested: bool,
-    /// The JSON table's row filter and the body's page count (`json_table`).
+    /// The JSON table's row filter and what the body says of its pages (`json_table`).
     pub(crate) table_filter: Entity<InputState>,
-    pub(crate) total_pages: Option<u64>,
+    pub(crate) pages: crate::json_table::Pages,
+    /// The pager fields the folders give (`Backend::folder_paging`).
+    pub(crate) inherited_paging: yuki_core::Paging,
     /// The CSV/JSON preview table's scroll (its always-on scrollbars).
     pub(crate) table_scroll: ScrollHandle,
     /// The preview table's clicked cell (row in the whole table, column).
@@ -331,7 +333,8 @@ impl RequestEditor {
             nested_json: false,
             expand_nested: false,
             table_filter,
-            total_pages: None,
+            pages: Default::default(),
+            inherited_paging: Default::default(),
             table_scroll: ScrollHandle::new(),
             table_cell: None,
             capture: None,
@@ -684,7 +687,7 @@ impl RequestEditor {
     ) {
         self.json_table = None;
         self.nested_json = false;
-        self.total_pages = None;
+        self.pages = Default::default();
         self.table_cell = None;
         if let Ok(resp) = &result {
             let (text, lang) = response::body_for_editor(resp, self.expand_nested);
@@ -696,7 +699,8 @@ impl RequestEditor {
             {
                 self.json_table = crate::json_view::table(&v, crate::csv::MAX_ROWS);
                 self.nested_json = crate::json_view::has_nested(&v);
-                self.total_pages = crate::json_table::total_pages(&v);
+                let path = self.paging(cx).total_path;
+                self.pages = crate::json_table::pages(&v, path.as_deref());
             }
             self.response_body.update(cx, |s, cx| {
                 s.set_highlighter(lang, cx);

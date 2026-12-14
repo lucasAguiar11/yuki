@@ -88,6 +88,7 @@ fn bundle() -> Bundle {
         },
         variables: vec![],
         color: None,
+        paging: Default::default(),
         order: 0.0,
         created_at: ts(),
         updated_at: ts(),

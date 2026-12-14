@@ -65,6 +65,7 @@ fn folder(f: &Folder) -> ApiFolder {
         auth: AuthConfig::None,
         variables: Vec::new(),
         color: None,
+        paging: Default::default(),
         order: 0.0,
         created_at: String::new(),
         updated_at: String::new(),

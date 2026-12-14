@@ -11,7 +11,7 @@ use gpui_kit::component::{
     v_flex, ActiveTheme as _,
 };
 use gpui_kit::{prelude::FluentBuilder as _, *};
-use yuki_core::{AuthConfig, EnvironmentVariable, RequestParameter, YukiError};
+use yuki_core::{AuthConfig, EnvironmentVariable, Paging, RequestParameter, YukiError};
 
 use crate::{
     auth_form::{self, AuthForm, AuthHost, Owner},
@@ -20,6 +20,7 @@ use crate::{
     complete::{CompleteHost, Completion, Target},
     complete_view,
     kv::{KvChanged, KvRows},
+    paging_form::{self, PagingForm},
     secrets, var_view,
     vars::{self, Refs, Vars},
 };
@@ -33,6 +34,8 @@ pub struct ScopeData {
     pub variables: Vec<EnvironmentVariable>,
     pub headers: Vec<RequestParameter>,
     pub notes: String,
+    /// Folder only: the JSON preview pager its requests inherit.
+    pub paging: Paging,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -41,6 +44,7 @@ enum Pane {
     Variables,
     Headers,
     Notes,
+    Pages,
 }
 
 /// A write landed: open requests re-resolve their variables.
@@ -56,6 +60,7 @@ pub struct ScopeView {
     vars: Entity<KvRows>,
     headers: Entity<KvRows>,
     notes: Entity<EditorState>,
+    paging: PagingForm,
     pane: Pane,
     pub focus: FocusHandle,
     error: SharedString,
@@ -133,6 +138,7 @@ impl Backend {
                     variables: f.variables,
                     headers: f.headers,
                     notes: self.api.requests.get_folder_notes(ws, id)?,
+                    paging: f.paging,
                 }
             }
             None => {
@@ -184,6 +190,7 @@ impl Backend {
         }
         store.update_folder(ws, id, data.headers.clone(), auth)?;
         store.update_folder_variables(ws, id, variables)?;
+        store.update_folder_paging(ws, id, data.paging.clone())?;
         store.save_folder_notes(ws, id, &data.notes)
     }
 }
@@ -213,8 +220,20 @@ impl ScopeView {
             s.set_value(saved.notes.clone(), window, cx);
             s
         });
+        let paging = PagingForm::new(&saved.paging, window, cx);
         let on_kv = |this: &mut Self, _, _: &KvChanged, cx: &mut Context<Self>| this.changed(cx);
+        let on_text = |this: &mut Self,
+                       _: &Entity<InputState>,
+                       ev: &InputEvent,
+                       _: &mut Window,
+                       cx: &mut Context<Self>| {
+            if matches!(ev, InputEvent::Change) {
+                this.changed(cx)
+            }
+        };
         let _subs = vec![
+            cx.subscribe_in(&paging.param, window, on_text),
+            cx.subscribe_in(&paging.total, window, on_text),
             auth_sub,
             cx.subscribe(&vars, on_kv),
             cx.subscribe(&headers, on_kv),
@@ -233,6 +252,7 @@ impl ScopeView {
             vars,
             headers,
             notes,
+            paging,
             pane: Pane::Auth,
             focus: cx.focus_handle(),
             error: "".into(),
@@ -291,6 +311,7 @@ impl ScopeView {
             variables: self.vars.read(cx).to_variables(cx),
             headers: self.headers.read(cx).to_headers(&self.saved.headers, cx),
             notes: self.notes.read(cx).value().to_string(),
+            paging: self.paging.draft(cx),
         }
     }
 
@@ -379,6 +400,11 @@ impl ScopeView {
         ));
         if folder {
             segments.push((Pane::Notes, notes.into()));
+            let pages = match paging_form::count(&self.paging.draft(cx)) {
+                0 => format!("{} —", t!("pages")),
+                n => format!("{} {n}", t!("pages")),
+            };
+            segments.push((Pane::Pages, pages));
         }
         let theme = cx.theme();
         let (fg, muted, active_bg, radius) = (
@@ -426,10 +452,13 @@ impl Render for ScopeView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let hint = match (self.folder.is_some(), self.pane) {
             (true, Pane::Variables) => t!("{{ NAME }} in the requests of this folder and its subfolders; nearer folders win over environments"),
+            (true, Pane::Pages) => t!("the JSON preview's ‹ › pager in this folder and its subfolders: the query parameter it sets and where the response says how many pages there are · a request's own settings win · empty = a parent folder's, else presumed from the request and response"),
             (true, _) => t!("requests in this folder and its subfolders inherit this; their own values win"),
             (false, _) => t!("every request in the workspace inherits this; folders and requests override it"),
         };
+        let faint = crate::ui::faint(cx);
         let pane = match self.pane {
+            Pane::Pages => self.paging.render(faint).into_any_element(),
             Pane::Auth => auth_form::render(self, cx),
             Pane::Variables => self.vars.clone().into_any_element(),
             Pane::Headers => self.headers.clone().into_any_element(),

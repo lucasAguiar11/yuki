@@ -163,6 +163,7 @@ mod tests {
             auth: AuthConfig::None,
             variables: vec![],
             color: None,
+            paging: Default::default(),
             order: 5000.0,
             created_at: now.clone(),
             updated_at: now.clone(),

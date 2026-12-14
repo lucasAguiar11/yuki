@@ -144,6 +144,7 @@ pub(crate) fn new_folder(ws: &str, parent: Option<&str>, name: &str, order: f64)
         auth: AuthConfig::None,
         variables: Vec::new(),
         color: None,
+        paging: Default::default(),
         order,
         created_at: now.clone(),
         updated_at: now,

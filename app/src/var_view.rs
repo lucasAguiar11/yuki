@@ -150,13 +150,18 @@ impl RequestEditor {
         calls.retain(|e| response_args(e).is_some());
         let task = cx.background_spawn(async move {
             let vars = backend.variables(&ws, folder.as_deref(), env.as_deref());
-            (vars, backend.refs(&ws, calls))
+            let paging = backend.folder_paging(&ws, folder.as_deref());
+            (vars, backend.refs(&ws, calls), paging)
         });
         cx.spawn(async move |this, cx| {
-            let (vars, refs) = task.await;
+            let (vars, refs, paging) = task.await;
             this.update(cx, |this, cx| {
                 this.vars = Rc::new(vars);
                 this.refs = Rc::new(refs);
+                if this.inherited_paging != paging {
+                    this.inherited_paging = paging;
+                    this.recount_pages(cx);
+                }
                 cx.notify();
             })
         })

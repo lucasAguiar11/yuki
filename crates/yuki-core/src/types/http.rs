@@ -124,6 +124,36 @@ pub struct RequestSettings {
     /// are defined: the first request of a scenario starts a new run.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub increment: Vec<String>,
+    /// The JSON preview pager's fields; empty ones come from the folders.
+    #[serde(default, skip_serializing_if = "Paging::is_default")]
+    pub paging: Paging,
+}
+
+/// How the JSON preview pages: what it writes and where the count is. `None`
+/// = the nearest folder's, else presumed from the request and response.
+#[derive(Type, Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Paging {
+    /// Query parameter the pager sets (`page`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub param: Option<String>,
+    /// Dotted path to the page count (`pagination.totalPages`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub total_path: Option<String>,
+}
+
+impl Paging {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Field by field: this one's, else `outer`'s.
+    pub fn or(self, outer: &Paging) -> Paging {
+        Paging {
+            param: self.param.or_else(|| outer.param.clone()),
+            total_path: self.total_path.or_else(|| outer.total_path.clone()),
+        }
+    }
 }
 
 impl RequestSettings {
@@ -152,6 +182,7 @@ impl Default for RequestSettings {
             max_redirects: None,
             compact_xml: false,
             increment: vec![],
+            paging: Paging::default(),
         }
     }
 }
@@ -302,6 +333,9 @@ pub struct ApiFolder {
     /// Accent color (hex `#rrggbb`) for the folder icon; `None` = theme default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    /// The JSON preview pager for requests in this folder + subfolders.
+    #[serde(default, skip_serializing_if = "Paging::is_default")]
+    pub paging: Paging,
     #[serde(default)]
     pub order: f64,
     pub created_at: String,

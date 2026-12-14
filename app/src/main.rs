@@ -66,6 +66,7 @@ mod moving;
 mod notes;
 mod oauth;
 mod palette;
+mod paging_form;
 mod params;
 mod past;
 mod paste_curl;

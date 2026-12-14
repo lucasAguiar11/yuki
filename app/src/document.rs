@@ -83,6 +83,10 @@ impl AuthHost for RequestEditor {
 
 impl Render for RequestEditor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Setting a placeholder needs the window, which `load_vars` doesn't have.
+        self.settings
+            .paging
+            .inherit(&self.inherited_paging, window, cx);
         let response = response::render(self, cx);
         let beside = cx.global::<crate::prefs::Prefs>().response_beside;
         // One resizable group per layout: a group reused across directions

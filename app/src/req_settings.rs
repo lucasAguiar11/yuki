@@ -11,20 +11,22 @@ use gpui_kit::component::{
     button::Button,
     checkbox::Checkbox,
     h_flex,
-    input::{Input, InputState},
+    input::{Input, InputEvent, InputState},
     v_flex, ActiveTheme as _, Sizable as _,
 };
 use gpui_kit::{prelude::FluentBuilder as _, *};
-use yuki_core::{HttpResponse, RequestSettings};
+use yuki_core::{HttpResponse, Paging, RequestSettings};
 use yuki_mcp::api::{LoadReport, LOAD_MAX_PARALLEL, LOAD_MAX_TOTAL};
 
-use crate::{editor::RequestEditor, settings_view::field, ui};
+use crate::{editor::RequestEditor, paging_form::PagingForm, settings_view::field, ui};
 
 pub struct ReqSettings {
     timeout: Entity<InputState>,
     follow: bool,
     compact_xml: bool,
     max: Entity<InputState>,
+    /// The preview pager's query name and page-count path (empty = inherited).
+    pub(crate) paging: PagingForm,
     /// Variables bumped before each send; toggled from their chips (`counters_view.rs`).
     pub(crate) counters: Vec<String>,
     total: Entity<InputState>,
@@ -78,15 +80,19 @@ impl ReqSettings {
         let parallel = input("10", window, cx);
         number(&timeout, s.timeout_ms, window, cx);
         number(&max, s.max_redirects, window, cx);
+        let paging = PagingForm::new(&s.paging, window, cx);
         let subs = vec![
             cx.subscribe_in(&timeout, window, RequestEditor::on_input),
             cx.subscribe_in(&max, window, RequestEditor::on_input),
+            cx.subscribe_in(&paging.param, window, RequestEditor::on_input),
+            cx.subscribe_in(&paging.total, window, RequestEditor::on_pages_path),
         ];
         let this = Self {
             timeout,
             follow: s.follow_redirects,
             compact_xml: s.compact_xml,
             max,
+            paging,
             counters: s.increment.clone(),
             total,
             parallel,
@@ -104,6 +110,7 @@ impl ReqSettings {
             max_redirects: parse(&self.max, cx).unwrap_or(saved.max_redirects),
             compact_xml: self.compact_xml,
             increment: self.counters.clone(),
+            paging: self.paging.draft(cx),
         }
     }
 
@@ -117,7 +124,8 @@ pub fn label(s: &RequestSettings) -> String {
     let n = usize::from(s.timeout_ms.is_some())
         + usize::from(!s.follow_redirects)
         + usize::from(s.max_redirects.is_some())
-        + usize::from(s.compact_xml);
+        + usize::from(s.compact_xml)
+        + crate::paging_form::count(&s.paging);
     match n {
         0 => t!("settings —").into_owned(),
         n => t!("settings %{n}", n = n).into_owned(),
@@ -136,6 +144,37 @@ impl RequestEditor {
     pub(crate) fn set_follow(&mut self, on: bool, cx: &mut Context<Self>) {
         self.settings.follow = on;
         self.refresh_dirty(cx);
+    }
+
+    /// The page count follows the path as it's typed, on the shown response.
+    pub(crate) fn on_pages_path(
+        &mut self,
+        state: &Entity<InputState>,
+        ev: &InputEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.on_input(state, ev, window, cx);
+        if matches!(ev, InputEvent::Change) {
+            self.recount_pages(cx);
+        }
+    }
+
+    /// The pager as edited here, empty fields from the folders.
+    pub(crate) fn paging(&self, cx: &App) -> Paging {
+        self.settings.paging.draft(cx).or(&self.inherited_paging)
+    }
+
+    /// Re-read the shown body's pages (the count's path changed).
+    pub(crate) fn recount_pages(&mut self, cx: &mut Context<Self>) {
+        let Some(Ok(resp)) = &self.response else {
+            return;
+        };
+        if let Ok(v) = serde_json::from_str(&resp.body) {
+            let path = self.paging(cx).total_path;
+            self.pages = crate::json_table::pages(&v, path.as_deref());
+            cx.notify();
+        }
     }
 
     pub(crate) fn set_compact_xml(&mut self, on: bool, cx: &mut Context<Self>) {
@@ -251,6 +290,7 @@ impl RequestEditor {
                 d.child(unit(t!("max").into_owned()))
                     .child(num(&s.max, 64., cx))
             });
+        let pages = s.paging.render(faint);
         let load = h_flex()
             .gap_2()
             .child(num(&s.total, 80., cx))
@@ -288,6 +328,12 @@ impl RequestEditor {
                 "xml",
                 compact,
                 Some(t!("an XML body goes out without the spaces and line breaks between tags (fiscal web services demand it) · the editor keeps it indented · signed XML must be signed already compacted").into_owned()),
+                cx,
+            ))
+            .child(field(
+                t!("pages").into_owned(),
+                pages,
+                Some(t!("the JSON preview's ‹ › pager: the query parameter it sets and where the response says how many pages there are · empty = the folder's, else presumed from the request and response").into_owned()),
                 cx,
             ))
             .child(field(

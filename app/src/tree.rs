@@ -186,6 +186,7 @@ mod tests {
             auth: yuki_core::AuthConfig::None,
             variables: vec![],
             color: None,
+            paging: Default::default(),
             order: 0.,
             created_at: String::new(),
             updated_at: String::new(),

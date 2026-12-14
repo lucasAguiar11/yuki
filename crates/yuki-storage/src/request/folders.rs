@@ -5,7 +5,9 @@ use super::requests::{read_notes, write_notes};
 use super::{save_folder_if_changed, RequestStore};
 use chrono::Utc;
 use std::path::PathBuf;
-use yuki_core::{new_id, ApiFolder, AuthConfig, EnvironmentVariable, RequestParameter, YukiError};
+use yuki_core::{
+    new_id, ApiFolder, AuthConfig, EnvironmentVariable, Paging, RequestParameter, YukiError,
+};
 
 impl RequestStore {
     fn folder_path(&self, workspace_id: &str, id: &str) -> Result<PathBuf, YukiError> {
@@ -82,6 +84,7 @@ impl RequestStore {
             auth: AuthConfig::None,
             variables: vec![],
             color: None,
+            paging: Default::default(),
             order,
             created_at: now.clone(),
             updated_at: now,
@@ -125,6 +128,7 @@ impl RequestStore {
             auth: src.auth.clone(),
             variables: src.variables.clone(),
             color: src.color.clone(),
+            paging: Default::default(),
             order,
             created_at: now.clone(),
             updated_at: now,
@@ -222,6 +226,22 @@ impl RequestStore {
             serde_yaml::from_str(&content).map_err(|e| YukiError::Storage(e.to_string()))?;
         let mut next = folder.clone();
         next.variables = variables;
+        save_folder_if_changed(&path, &folder, next)
+    }
+
+    pub fn update_folder_paging(
+        &self,
+        workspace_id: &str,
+        id: &str,
+        paging: Paging,
+    ) -> Result<(), YukiError> {
+        let path = self.folder_path(workspace_id, id)?;
+        let content =
+            std::fs::read_to_string(&path).map_err(|e| YukiError::Storage(e.to_string()))?;
+        let folder: ApiFolder =
+            serde_yaml::from_str(&content).map_err(|e| YukiError::Storage(e.to_string()))?;
+        let mut next = folder.clone();
+        next.paging = paging;
         save_folder_if_changed(&path, &folder, next)
     }
 

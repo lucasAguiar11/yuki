@@ -173,8 +173,17 @@ pub fn client_cert_for(
     let Some(c) = ClientCert::pick(&certs, &host) else {
         return Ok(None);
     };
-    let name = c.cert.file_name().unwrap_or_default().to_string_lossy();
-    Ok(Some((std::sync::Arc::new(c.pem()?), name.into_owned())))
+    let file = |p: &Path| {
+        p.file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned()
+    };
+    let name = match c.key.as_deref().filter(|k| *k != c.cert) {
+        Some(key) => format!("{} + {}", file(&c.cert), file(key)),
+        None => file(&c.cert),
+    };
+    Ok(Some((std::sync::Arc::new(c.pem()?), name)))
 }
 
 /// Sets (`None`: removes) one field of the workspace's entry.

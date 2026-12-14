@@ -188,7 +188,10 @@ pub fn render(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
                     }
                 }))
             })
-            .context_menu(move |m, _, _| menu(m, &menu_this, Some(&menu_id), is_folder))
+            .context_menu(move |m, _, cx| {
+                let pinned = crate::pins::is_pinned(&menu_id, cx);
+                menu(m, &menu_this, Some(&menu_id), is_folder, pinned)
+            })
     });
 
     v_flex()
@@ -308,7 +311,7 @@ pub fn render(yuki: &Yuki, cx: &mut Context<Yuki>) -> impl IntoElement {
                             let root = this.focus_folder.clone();
                             this.move_item(d.id.clone(), Dest::Into(root), window, cx)
                         }))
-                        .context_menu(move |m, _, _| menu(m, &this, None, true)),
+                        .context_menu(move |m, _, _| menu(m, &this, None, true, false)),
                 ),
         )
         .when(yuki.workspaces.is_empty(), |s| {
@@ -378,6 +381,7 @@ fn menu(
     this: &WeakEntity<Yuki>,
     id: Option<&SharedString>,
     folder: bool,
+    pinned: bool,
 ) -> PopupMenu {
     if folder {
         let parent = id.map(|i| i.to_string());
@@ -422,13 +426,18 @@ fn menu(
         y.open_palette(Kind::Move(c.clone()), w, cx)
     }))
     .when(!folder, |m| {
-        let f = e.clone();
+        let (f, p) = (e.clone(), e.clone());
+        let pin = match pinned {
+            true => "unpin from menu bar",
+            false => "pin to menu bar",
+        };
         m.item(item(this, "copy as cURL", move |y, _, cx| {
             y.copy_as_curl(e.clone(), cx)
         }))
         .item(item(this, "copy for LLM", move |y, _, cx| {
             y.copy_for_llm(f.clone(), cx)
         }))
+        .item(item(this, pin, move |y, _, cx| y.toggle_pin(&p, cx)))
     })
     .separator()
     .item(item(this, "delete", move |y, w, cx| {

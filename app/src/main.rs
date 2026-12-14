@@ -62,16 +62,19 @@ mod mcp_inbox;
 mod mcp_repo;
 mod mcp_tools;
 mod mcp_view;
+mod menubar;
+mod menubar_menu;
 mod moving;
 mod notes;
 mod oauth;
-mod palette;
 mod paging_form;
+mod palette;
 mod params;
 mod past;
 mod paste_curl;
 #[cfg(target_os = "macos")]
 mod pdf;
+mod pins;
 mod prefs;
 mod query;
 mod rename;
@@ -241,13 +244,9 @@ fn bind_keys(cx: &mut App) {
     });
     // `sw_vers` runs on click, not on every render of the about screen.
     cx.on_action(|_: &ReportBug, cx| cx.open_url(&about::bug_url()));
-    cx.on_window_closed(|cx, _| {
-        if cx.windows().is_empty() {
-            forwards::stop_all(cx);
-            cx.quit();
-        }
-    })
-    .detach();
+    // The last window closing keeps the app in the menu bar: ⌘Q or its
+    // "quit Yuki" quits.
+    cx.on_window_closed(|cx, _| menubar::refresh(cx)).detach();
 }
 
 /// gpui-component ships the GraphQL grammar with an empty highlight query;
@@ -343,13 +342,23 @@ fn main() {
         }
     };
     let clients = mcp::start(&backend);
-    gpui_kit::application().with_assets(Assets).run(move |cx| {
+    let app = gpui_kit::application().with_assets(Assets);
+    // Dock click with no window open.
+    app.on_reopen(|cx| {
+        if cx.windows().is_empty() {
+            windows::reopen(cx);
+        }
+    });
+    app.run(move |cx| {
         gpui_kit::init(cx);
         themes::init(cx);
         prefs::Prefs::init(cx);
         themes::apply(cx);
         cx.set_global(update::Updater::default());
         bind_keys(cx);
+        // ⌘Q with no window open (the app stays in the menu bar): key
+        // bindings fire only in a window, an app menu's key equivalent always.
+        cx.set_menus([Menu::new("Yuki").items([MenuItem::action(t!("quit Yuki"), Quit)])]);
         register_graphql();
         #[cfg(target_os = "macos")]
         if update::bundle().is_none() {
@@ -360,6 +369,7 @@ fn main() {
         mcp_tools::install(backend.clone(), cx);
         windows::init(backend, agent_edits, clients, cx);
         windows::open(None, bounds, cx);
+        menubar::init(cx);
         cx.activate(true);
     });
 }

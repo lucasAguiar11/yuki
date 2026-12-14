@@ -40,6 +40,10 @@ pub fn init(
     });
 }
 
+pub fn backend(cx: &App) -> Arc<Backend> {
+    cx.global::<Windows>().backend.clone()
+}
+
 /// Reload workspace `ws` from disk in the window that shows it, the same way
 /// an agent edit does.
 pub fn reload(ws: String, cx: &App) {
@@ -66,12 +70,25 @@ pub fn open(ws: Option<String>, bounds: WindowBounds, cx: &mut App) {
     });
     match opened {
         Ok((handle, yuki)) => {
+            crate::menubar::watch(&yuki, cx);
             let open = &mut cx.global_mut::<Windows>().open;
             open.retain(|(_, y)| y.upgrade().is_some());
             open.push((handle, yuki.downgrade()));
         }
         Err(e) => eprintln!("[yuki] failed to open a window: {e}"),
     }
+}
+
+/// No window left (the app keeps running in the menu bar): the last session's
+/// workspace, where its window was.
+pub fn reopen(cx: &mut App) {
+    let bounds = match cx.global::<Session>().window {
+        Some([x, y, w, h]) => {
+            WindowBounds::Windowed(Bounds::new(point(px(x), px(y)), size(px(w), px(h))))
+        }
+        None => WindowBounds::centered(size(px(1280.), px(800.)), cx),
+    };
+    open(None, bounds, cx);
 }
 
 /// `ws` in a new window, cascaded from the current one; or the window that

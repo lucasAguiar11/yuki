@@ -51,3 +51,5 @@ objc2-app-kit = "0.3"
 objc2-foundation = "0.3"
 objc2-core-foundation = "0.3"
 objc2-core-graphics = "0.3"
+# Already in the tree: the menu bar's alert icon (menubar.rs).
+block2 = "0.6"

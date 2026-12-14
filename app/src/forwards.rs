@@ -3,8 +3,9 @@
 //! (`yuki_inbox::run_process`): up once the local port answers, and after it
 //! has been up, restarted with backoff when it ends (a pod restart ends
 //! kubectl's). Also each workspace's list (machine-local, `forward.rs`) and
-//! the kube contexts/services the picker offers. ⌘Q and the last window
-//! closing stop them all: a dropped `Tunnel` kills its process.
+//! the kube contexts/services the picker offers. ⌘Q stops them all (a dropped
+//! `Tunnel` kills its process); closing the last window doesn't (the app keeps
+//! running in the menu bar, `menubar.rs`).
 
 use std::{
     collections::HashMap,
@@ -85,6 +86,13 @@ pub fn stop_all(cx: &mut App) {
 }
 
 impl Forwards {
+    /// Every loaded workspace list, by workspace id.
+    pub fn lists(&self) -> impl Iterator<Item = (&String, &[PortForward])> {
+        self.lists
+            .iter()
+            .filter_map(|(ws, l)| Some((ws, l.as_deref()?)))
+    }
+
     /// `None` until loaded (`load`).
     pub fn list(&self, ws: &str) -> Option<&[PortForward]> {
         self.lists.get(ws)?.as_deref()

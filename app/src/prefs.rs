@@ -41,6 +41,9 @@ pub struct Prefs {
     /// The version the last launch from `Yuki.app` ran (`update::note_version`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_version: Option<String>,
+    /// Requests pinned to the menu bar (`pins.rs`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pins: Vec<crate::pins::Pin>,
     /// Webhook inbox: which tunnel gives its port a public URL.
     #[serde(
         default,

@@ -611,7 +611,7 @@ impl ApiBackend {
                 return Err(SendFailure {
                     message,
                     events: context,
-                    request: Some(resolved_request),
+                    request: Some(Box::new(resolved_request)),
                 });
             }
         };

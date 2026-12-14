@@ -553,7 +553,10 @@ impl RequestEditor {
         }
         let resp_id = result.as_ref().map(|r| r.response_id.clone()).ok();
         // A failure carries what would have gone out: its log shows it.
-        self.sent = result.as_ref().err().and_then(|f| f.request.clone());
+        self.sent = result
+            .as_ref()
+            .err()
+            .and_then(|f| f.request.as_deref().cloned());
         self.show_response(result, window, cx);
         if let Some(id) = resp_id.filter(|id| !id.is_empty()) {
             self.load_sent(id, window, cx);

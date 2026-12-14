@@ -22,7 +22,8 @@ impl std::fmt::Display for HttpFailure {
 pub struct SendFailure {
     pub message: String,
     pub events: Vec<TimelineEvent>,
-    pub request: Option<crate::HttpRequest>,
+    /// Boxed: an `HttpRequest` would make every `Err` hundreds of bytes.
+    pub request: Option<Box<crate::HttpRequest>>,
 }
 
 impl From<String> for SendFailure {

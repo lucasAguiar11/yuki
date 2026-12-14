@@ -1,3 +1,14 @@
+### v0.35.0
+
+##### Features
+
+- Show a failed send as its log, with cause and fix
+- Name the key file in the client certificate log line
+
+##### Bug Fixes
+
+- Say when a client certificate's key doesn't match it
+
 ### v0.34.0
 
 ##### Features

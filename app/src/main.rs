@@ -66,6 +66,7 @@ mod menubar;
 mod menubar_menu;
 mod moving;
 mod notes;
+mod notify;
 mod oauth;
 mod paging_form;
 mod palette;

@@ -90,6 +90,7 @@ fn body_text(r: &Received) -> (String, &'static str) {
 
 impl Yuki {
     pub(crate) fn inbox_listen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        crate::notify::ask();
         let reply = Arc::new(Mutex::new(Reply::default()));
         let (port, mut rx) = match yuki_inbox::listen(self.backend.rt.handle(), reply.clone()) {
             Ok(l) => l,
@@ -163,6 +164,16 @@ impl Yuki {
         let Some(ib) = self.inbox.as_mut() else {
             return;
         };
+        // Nobody's looking at this window: tell macOS.
+        if !window.is_window_active() {
+            let ws = self
+                .ws
+                .as_ref()
+                .map(|w| w.name.as_str())
+                .unwrap_or_default();
+            let title = format!("{} · {ws}", t!("inbox"));
+            crate::notify::post(&title, &format!("{} {}", r.method, r.target));
+        }
         ib.seen += 1;
         ib.items.push_back((ib.seen, r));
         if ib.items.len() > KEEP {

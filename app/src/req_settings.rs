@@ -74,7 +74,7 @@ impl ReqSettings {
             let placeholder = placeholder.to_string();
             cx.new(|cx| InputState::new(window, cx).placeholder(placeholder))
         };
-        let timeout = input("∞", window, cx);
+        let timeout = input(&RequestSettings::DEFAULT_TIMEOUT_MS.to_string(), window, cx);
         let max = input(&RequestSettings::MAX_REDIRECTS.to_string(), window, cx);
         let total = input("100", window, cx);
         let parallel = input("10", window, cx);
@@ -309,7 +309,7 @@ impl RequestEditor {
             .child(field(
                 t!("timeout").into_owned(),
                 timeout,
-                Some(t!("whole send, connect to last byte · empty = no limit").into_owned()),
+                Some(t!("whole send, connect to last byte · empty = 30 s").into_owned()),
                 cx,
             ))
             .child(field(

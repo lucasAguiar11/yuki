@@ -145,10 +145,13 @@ impl HttpExecutor {
             n => format!("redirects = follow (max {n})"),
         };
         push_event(&mut events, started, "config", redirects);
-        let timeout = settings
-            .timeout_ms
-            .map_or_else(|| "timeout = ∞".into(), |ms| format!("timeout = {ms} ms"));
-        push_event(&mut events, started, "config", timeout);
+        let timeout_ms = settings.effective_timeout_ms();
+        push_event(
+            &mut events,
+            started,
+            "config",
+            format!("timeout = {timeout_ms} ms"),
+        );
         // accept-encoding header is set automatically by reqwest's gzip/br/deflate
         // features; we surface it so the user can verify what's negotiated. After
         // decompression reqwest strips Content-Encoding + Content-Length, so a
@@ -197,11 +200,10 @@ impl HttpExecutor {
             }
         }
 
-        let mut builder = self.client()?.request(method, &url);
-        if let Some(ms) = settings.timeout_ms {
-            // reqwest's per-request timeout: connect through the last body byte.
-            builder = builder.timeout(std::time::Duration::from_millis(ms.into()));
-        }
+        let mut builder = self
+            .client()?
+            .request(method, &url)
+            .timeout(std::time::Duration::from_millis(timeout_ms.into()));
 
         // Attach request headers — validate eagerly so we surface a specific
         // error instead of reqwest's opaque "builder error".

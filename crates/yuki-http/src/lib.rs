@@ -681,6 +681,7 @@ mod tests {
         let resp = ex.send(&req, Vec::new(), Vec::new()).await.unwrap();
         assert_eq!(resp.status, 200);
         assert_eq!(resp.body, "hello");
+        assert!(resp.events.iter().any(|e| e.text == "timeout = 30000 ms"));
         assert!(resp.body_is_text);
     }
 

@@ -102,12 +102,11 @@ pub struct HttpRequest {
     pub settings: RequestSettings,
 }
 
-/// How a request is sent. The default is what every send did before these
-/// existed: no timeout, follow up to `MAX_REDIRECTS` redirects.
+/// How a request is sent.
 #[derive(Type, Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct RequestSettings {
-    /// Whole send, connect to last body byte; `None` = no limit.
+    /// Whole send, connect to last body byte; `None` = `DEFAULT_TIMEOUT_MS`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timeout_ms: Option<u32>,
     /// `false`: a 3xx is the response.
@@ -157,6 +156,12 @@ impl Paging {
 }
 
 impl RequestSettings {
+    pub const DEFAULT_TIMEOUT_MS: u32 = 30_000;
+
+    pub fn effective_timeout_ms(&self) -> u32 {
+        self.timeout_ms.unwrap_or(Self::DEFAULT_TIMEOUT_MS)
+    }
+
     /// The engine's own redirect cap.
     pub const MAX_REDIRECTS: u32 = 10;
 

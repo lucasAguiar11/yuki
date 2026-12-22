@@ -431,7 +431,7 @@
 "settings —": "config —"
 "settings %{n}": "config %{n}"
 "timeout": "timeout"
-"whole send, connect to last byte · empty = no limit": "envio inteiro, da conexão ao último byte · vazio = sem limite"
+"whole send, connect to last byte · empty = 30 s": "envio inteiro, da conexão ao último byte · vazio = 30 s"
 "redirects": "redirects"
 "follow": "seguir"
 "max": "máx"

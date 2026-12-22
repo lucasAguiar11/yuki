@@ -395,6 +395,7 @@ fn strip(editor: &RequestEditor, cx: &mut Context<RequestEditor>) -> impl IntoEl
     // Any finished response (SSE has its frames, not a body): its file, as sent.
     let download =
         matches!(&editor.response, Some(Ok(r)) if r.sse_frames.is_empty()) && !editor.sending;
+    let failed = matches!(editor.response, Some(Err(_))) && !editor.sending;
     let (fg, hover_bg, radius) = (
         cx.theme().foreground,
         cx.theme().list_hover,
@@ -407,7 +408,7 @@ fn strip(editor: &RequestEditor, cx: &mut Context<RequestEditor>) -> impl IntoEl
                 .clone()
                 .map(|n| div().max_w(px(360.)).truncate().child(n)),
         )
-        .when(download, |r| {
+        .when(download || failed, |r| {
             // Icon-only actions on the response, tooltip names them.
             let icon = |id: &'static str, icon: assets::IconName, tip: &'static str| {
                 div()
@@ -423,10 +424,12 @@ fn strip(editor: &RequestEditor, cx: &mut Context<RequestEditor>) -> impl IntoEl
                 icon("resp-llm", assets::IconName::Bot, "copy for LLM")
                     .on_click(|_, window, cx| window.dispatch_action(Box::new(CopyForLlm), cx)),
             )
-            .child(
-                icon("resp-download", assets::IconName::Download, "download…")
-                    .on_click(cx.listener(|this, _, _, cx| this.download(cx))),
-            )
+            .when(download, |r| {
+                r.child(
+                    icon("resp-download", assets::IconName::Download, "download…")
+                        .on_click(cx.listener(|this, _, _, cx| this.download(cx))),
+                )
+            })
         })
         .children(crate::history::render(editor, cx))
 }

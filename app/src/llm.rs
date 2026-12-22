@@ -4,7 +4,7 @@
 
 use gpui_kit::*;
 use serde_json::Value;
-use yuki_core::{HttpRequest, HttpResponse};
+use yuki_core::{HttpRequest, HttpResponse, SendFailure};
 
 use crate::{sent, tree, ui, workspace::Yuki};
 
@@ -30,9 +30,13 @@ impl Yuki {
         };
         let shown = tab.and_then(|t| {
             let e = t.read(cx);
-            match &e.response {
-                Some(Ok(r)) => Some((r.clone(), e.sent.clone())),
-                _ => None,
+            // A failed attempt takes precedence over older history too.
+            match e.response.clone()? {
+                Ok(r) => Some((Ok(r), e.sent.clone())),
+                Err(mut f) => {
+                    let attempted = f.request.take().map(|r| *r);
+                    Some((Err(f), attempted))
+                }
             }
         });
         let notes = tab.map(|t| t.read(cx).notes_text(cx));
@@ -58,7 +62,10 @@ impl Yuki {
                         notes.unwrap_or_else(|| backend.notes(&ws, &rid).unwrap_or_default());
                     let latest = shown.or_else(|| {
                         let first = backend.history(&ws, &rid).into_iter().next()?;
-                        backend.stored_response(&ws, &rid, &first.id).ok()
+                        backend
+                            .stored_response(&ws, &rid, &first.id)
+                            .ok()
+                            .map(|(r, sent)| (Ok(r), sent))
                     });
                     (notes, latest)
                 })
@@ -66,7 +73,7 @@ impl Yuki {
             };
             let (notes, latest) = stored;
             let (resp, mut sent) = latest.map_or((None, None), |(r, s)| (Some(r), s));
-            if sent.is_none() {
+            if sent.is_none() && !matches!(resp, Some(Err(_))) {
                 sent = backend.resolve(req.clone(), env_id.clone()).await.ok();
             }
             let text = context(&LlmContext {
@@ -99,7 +106,7 @@ pub struct LlmContext<'a> {
     pub env: Option<&'a str>,
     /// The request as sent (resolved); `None` if it never was.
     pub sent: Option<&'a HttpRequest>,
-    pub resp: Option<&'a HttpResponse>,
+    pub resp: Option<&'a Result<HttpResponse, SendFailure>>,
     pub notes: &'a str,
 }
 
@@ -119,7 +126,9 @@ pub fn context(c: &LlmContext) -> String {
     out.push(format!("ids: workspace `{ws}` · request `{req}`"));
     if let Some(req) = c.sent {
         out.push(String::new());
-        out.push(if c.resp.is_some() {
+        out.push(if matches!(c.resp, Some(Err(_))) {
+            "### request (attempted)".into()
+        } else if c.resp.is_some() {
             "### request (as sent)".into()
         } else {
             "### request (resolved, not sent yet)".into()
@@ -130,7 +139,16 @@ pub fn context(c: &LlmContext) -> String {
         }
     }
     match c.resp {
-        Some(resp) => {
+        Some(Err(f)) => {
+            out.push(String::new());
+            out.push("### send failed".into());
+            out.push(fence("", &f.message));
+            if !f.events.is_empty() {
+                out.push("### log".into());
+                out.push(fence("", &sent::copy_text(&f.events, None, false)));
+            }
+        }
+        Some(Ok(resp)) => {
             out.push(String::new());
             out.push(format!(
                 "### response: {} {} · {:.0} ms · {}",
@@ -296,6 +314,33 @@ fn cut_arrays(v: &mut Value) {
 #[cfg(test)]
 mod tests {
     use super::{mask, trim};
+
+    #[test]
+    fn failed_send_includes_reason_and_masked_log_without_a_response() {
+        let failure = Err(yuki_core::SendFailure {
+            message: "Connection refused".into(),
+            events: vec![yuki_core::TimelineEvent {
+                at_ms: 1.,
+                kind: "header".into(),
+                text: "Authorization: Bearer private-token".into(),
+            }],
+            request: None,
+        });
+        let text = super::context(&super::LlmContext {
+            method: "GET",
+            name: "test",
+            ids: ("ws", "req", None),
+            folder: "",
+            env: None,
+            sent: None,
+            resp: Some(&failure),
+            notes: "",
+        });
+        assert!(text.contains("Connection refused"));
+        assert!(text.contains("Authorization: Bearer"));
+        assert!(!text.contains("private"));
+        assert!(!text.contains("not sent yet"));
+    }
 
     #[test]
     fn json_keeps_shape_and_cuts_long_arrays() {

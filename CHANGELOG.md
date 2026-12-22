@@ -1,3 +1,14 @@
+### v0.36.0
+
+##### Features
+
+- Permitir copiar contexto de falhas de envio
+
+##### Bug Fixes
+
+- Definir timeout padrão de 30 segundos
+- Box the request a failed send carries
+
 ### v0.35.0
 
 ##### Features
